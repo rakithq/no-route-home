@@ -6,6 +6,7 @@
 #include "test_texts.hpp"
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -34,6 +35,34 @@ TEST_CASE("the screen starts with the prompt, and with no warning about its asse
     REQUIRE(rows.size() == 1);
     CHECK(rows[0] == "kite@laptop:~$  ");
     CHECK(test.problems.empty());
+}
+
+TEST_CASE("the top bar shows the name and the address of the laptop") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    REQUIRE(test.update());
+    REQUIRE(test.find_all("#top").size() == 1);
+    REQUIRE(test.find_all("#name").size() == 1);
+    REQUIRE(test.find_all("#address").size() == 1);
+    CHECK(test.text_of(test.find_all("#name")[0]) == "laptop");
+    CHECK(test.text_of(test.find_all("#address")[0]) == "198.51.100.7");
+    const rkui_rect bar = test.box_of(test.find_all("#top")[0]);
+    CHECK(bar.x == 0.0F);
+    CHECK(bar.y == 0.0F);
+    CHECK(std::abs(bar.width - 1600.0F) < 1.0F);
+    CHECK(bottom_of(bar) < test.box_of(test.find_all("#panel")[0]).y);
+}
+
+TEST_CASE("the city is behind the full window") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    REQUIRE(test.update(1280.0F, 720.0F));
+    REQUIRE(test.find_all("#city").size() == 1);
+    const rkui_rect city = test.box_of(test.find_all("#city")[0]);
+    CHECK(city.x == 0.0F);
+    CHECK(city.y == 0.0F);
+    CHECK(std::abs(city.width - 1280.0F) < 1.0F);
+    CHECK(std::abs(city.height - 720.0F) < 1.0F);
 }
 
 TEST_CASE("a typed key is in the next frame, and Backspace deletes it") {
@@ -152,6 +181,32 @@ TEST_CASE("all sizes follow the height of the window") {
     CHECK(std::abs(large.height - (2.0F * small.height)) < 1.0F);
 }
 
+// For example half of a large screen: there the height alone makes the panel too
+// wide.
+TEST_CASE("the shell panel is never wider than the window") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    REQUIRE(test.update(1280.0F, 1400.0F));
+    CHECK(right_of(test.box_of(test.find_all("#panel")[0])) < 1280.0F);
+}
+
+TEST_CASE("scroll shows older rows with no caret, and a typed key goes back") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    for (int count = 0; count < 10; ++count) {
+        test.run("ls");
+    }
+    test.screen->scroll(4);
+    REQUIRE(test.update());
+    CHECK(test.rows().size() == 17);
+    CHECK(test.rows().back() == "kite@laptop:~$ ls");
+    CHECK(test.find_all(".caret").empty());
+    test.screen->type("x");
+    REQUIRE(test.update());
+    CHECK(test.rows().back() == "kite@laptop:~$ x ");
+    CHECK(test.find_all(".caret").size() == 1);
+}
+
 TEST_CASE("a UI that cannot start gives a message") {
     std::vector<std::string> problems;
     rkui_texture_interface textures{};
@@ -192,4 +247,34 @@ TEST_CASE("a missing file stops the start, and the message has its name") {
         // A developer also gets the message of the UI library.
         CHECK(!test.problems.empty());
     }
+}
+
+// The UI loads a picture only for a graphics card. This one keeps no pixels.
+TEST_CASE("a missing picture of the city stops the game, and the message has its name") {
+    namespace fs = std::filesystem;
+    rkui_texture_interface textures{};
+    textures.create = [](void* /*user_data*/, std::uint32_t /*width*/, std::uint32_t /*height*/,
+                         rkui_texture_format /*format*/, std::uint64_t* texture) -> rkui_result {
+        *texture = 1;
+        return RKUI_OK;
+    };
+    textures.update = [](void* /*user_data*/, std::uint64_t /*texture*/, std::uint32_t /*x*/,
+                         std::uint32_t /*y*/, std::uint32_t /*width*/, std::uint32_t /*height*/,
+                         const void* /*data*/, std::size_t /*row_pitch*/) {};
+    textures.destroy = [](void* /*user_data*/, std::uint64_t /*texture*/) {};
+    const TestScreen good(NO_ROUTE_HOME_ASSETS, textures);
+    REQUIRE(good.screen != nullptr);
+    CHECK(good.update());
+    CHECK(good.problems.empty());
+
+    const fs::path folder = NO_ROUTE_HOME_TEST_FILES "/missing-picture";
+    fs::remove_all(folder);
+    fs::create_directories(folder);
+    fs::copy(NO_ROUTE_HOME_ASSETS, folder, fs::copy_options::recursive);
+    CHECK(fs::remove(folder / "ui/city.png"));
+    const TestScreen test(folder.generic_string() + "/", textures);
+    REQUIRE(test.screen != nullptr);
+    const auto updated = test.screen->update({.width = 1600.0F, .height = 900.0F}, 0.0F);
+    REQUIRE(!updated);
+    CHECK(updated.error().contains("ui/city.png"));
 }

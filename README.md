@@ -3,7 +3,7 @@
 **A hacking game for Windows and Linux. Type commands in a shell, write your own
 scripts, and get out before the trace finds you.**
 
-![A window with a dark shell panel: the player searches a file with cat, a pipe and grep](docs/images/shell.png)
+![A shell panel in front of the map of a city at night: the player searches a file with cat, a pipe and grep](docs/images/shell.png)
 
 > **Status: the start.** There is no mission to play yet. The program opens a window
 > with a shell, where you can go through the files of your laptop, read them, search
@@ -48,12 +48,14 @@ build/release/game/no-route-home
 ```
 
 Type `help` and press Enter to see all commands. `cat notes.txt | grep door` searches in
-a file. Backspace deletes. Close the window to end the game.
+a file. Backspace deletes. F11 changes to the full screen and back. All sizes follow the size of
+the window, down to 1280x720. Close the window to end the game.
 
 | Option | What it does |
 | --- | --- |
 | `--version` | Writes the version and ends. On Windows, a command prompt shows it only through a pipe: `no-route-home --version \| more` |
 | `--screenshot shell.png` | Saves a picture of the first screen, with no window. On Linux, it also needs a display, for example from `xvfb-run` |
+| `--measure times.csv` | Types, shows new output and scrolls for about 30 seconds, and writes the time of each frame. [docs/benchmarks.md](docs/benchmarks.md) has the speed targets and the results |
 
 `cmake --workflow --preset headless` builds and tests only the parts that need no window.
 It needs no SDL3 and downloads nothing. `cmake --list-presets` shows the other presets,
@@ -83,8 +85,12 @@ The code has five parts, and [an ADR](docs/adr/0001-five-parts.md) gives the rea
 | [src/command_line](src/command_line) | The line that the player edits, and the output lines above it |
 | [src/screen](src/screen) | Connects the simulation and the command line to the UI |
 | [src/app](src/app) | The program: window, graphics card, input, files and options |
-| [assets](assets) | The UI documents, the fonts, and all words for the player in [text/en.txt](assets/text/en.txt) |
+| [assets](assets) | The UI documents, the fonts, the picture of the city, and all words for the player in [text/en.txt](assets/text/en.txt) |
 | [tests](tests) | The tests. Only [type_in_window.sh](tests/app/type_in_window.sh) needs a display: CI types in the real window with it. |
+
+The city is an invented place. [scripts/draw-city.py](scripts/draw-city.py) draws its
+picture, and a test checks that the picture in the repository is the one from the script.
+The script needs only Python 3.
 
 The code follows the
 [coding conventions](https://github.com/rakithq/rakit-template/blob/develop/docs/coding-conventions.md)

@@ -22,12 +22,24 @@ struct Close {
 
 // The graphics card must let go of the window before the window closes.
 struct ReleaseWindow {
-    SDL_GPUDevice* gpu;
+    SDL_GPUDevice* gpu = nullptr;
     void operator()(SDL_Window* window) const noexcept {
         SDL_ReleaseWindowFromGPUDevice(gpu, window);
     }
 };
 
+struct ReleaseFence {
+    SDL_GPUDevice* gpu = nullptr;
+    void operator()(SDL_GPUFence* fence) const noexcept { SDL_ReleaseGPUFence(gpu, fence); }
+};
+
+struct ReleaseTexture {
+    SDL_GPUDevice* gpu = nullptr;
+    void operator()(SDL_GPUTexture* texture) const noexcept { SDL_ReleaseGPUTexture(gpu, texture); }
+};
+
+using GpuTexture = std::unique_ptr<SDL_GPUTexture, ReleaseTexture>;
+using GpuFence = std::unique_ptr<SDL_GPUFence, ReleaseFence>;
 using ClaimedWindow = std::unique_ptr<SDL_Window, ReleaseWindow>;
 using Window = std::unique_ptr<SDL_Window, Close>;
 using GpuDevice = std::unique_ptr<SDL_GPUDevice, Close>;

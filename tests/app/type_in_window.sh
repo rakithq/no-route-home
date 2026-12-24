@@ -1,13 +1,14 @@
 #!/bin/sh
-# Types ls in the real window of the game on Linux, and saves pictures of it.
+# Types ls in the real window of the game on Linux, makes the window smaller, and
+# saves pictures of it.
 #
 #   sh tests/app/type_in_window.sh PROGRAM FOLDER
 #
 # Needs a display that nobody uses, for example with
 # xvfb-run -s "-screen 0 1600x900x24", and the programs xdotool and ImageMagick.
 #
-# Exit status: 0 when the typed text and the answer change the picture, and the
-# program ends without an error. 1 when not.
+# Exit status: 0 when the typed text, the answer and the new size change the
+# picture, and the program ends without an error. 1 when not.
 set -eu
 
 if [ $# -ne 2 ]; then
@@ -71,10 +72,12 @@ xdotool type 's'
 wait_for_change window-ls window-back
 xdotool key Return
 wait_for_change window-answer window-ls
+xdotool windowsize --sync "$window" 1280 720
+wait_for_change window-small window-answer
 rm "$folder/black.png"
 
 # SDL changes this signal into the event that closes the window.
 kill -TERM "$game"
 trap - EXIT
 wait "$game" || fail "the game ended with an error"
-echo "type_in_window: the window shows the typed text and the answer"
+echo "type_in_window: the window shows the typed text and the answer, and can change its size"

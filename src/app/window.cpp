@@ -1,34 +1,52 @@
 #include "app/window.hpp"
 
 #include "app/frame.hpp"
-#include "app/sdl_handles.hpp"
-#include "rakit_ui.h"
+#include "app/game_window.hpp"
 #include "rakit_ui_sdl3_gpu.h"
 #include "screen/screen.hpp"
 #include "sim/texts.hpp"
 
+#include <SDL3/SDL_error.h>
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_gpu.h>
-#include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_keycode.h>
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_timer.h>
 #include <SDL3/SDL_video.h>
 
 #include <expected>
-#include <memory>
 #include <string>
 
 namespace no_route_home::app {
 
 namespace {
 
-constexpr int window_width = 1600;
-constexpr int window_height = 900;
+constexpr int start_width = 1600;
+constexpr int start_height = 900;
+constexpr int smallest_width = 1280;
+constexpr int smallest_height = 720;
+
+void change_full_screen(SDL_Window* window) {
+    const bool full_screen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+    if (!SDL_SetWindowFullscreen(window, !full_screen)) {
+        // The game goes on in the same window.
+        write_problem(SDL_GetError());
+    }
+}
+
+void press_key(const SDL_KeyboardEvent& key, SDL_Window* window, screen::Screen& screen) {
+    if (key.key == SDLK_RETURN || key.key == SDLK_KP_ENTER) {
+        screen.enter();
+    } else if (key.key == SDLK_BACKSPACE) {
+        screen.erase();
+    } else if (key.key == SDLK_F11 && !key.repeat) {
+        change_full_screen(window);
+    }
+}
 
 // Gives all events since the last call to the screen. Gives false when the
 // player closes the window.
-bool handle_events(screen::Screen& screen) {
+bool handle_events(SDL_Window* window, screen::Screen& screen) {
     bool open = true;
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
@@ -38,11 +56,7 @@ bool handle_events(screen::Screen& screen) {
             // The text of the system, so that each keyboard layout works.
             screen.type(event.text.text);
         } else if (event.type == SDL_EVENT_KEY_DOWN) {
-            if (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER) {
-                screen.enter();
-            } else if (event.key.key == SDLK_BACKSPACE) {
-                screen.erase();
-            }
+            press_key(event.key, window, screen);
         }
     }
     return open;
@@ -51,9 +65,9 @@ bool handle_events(screen::Screen& screen) {
 // Shows one frame after the other. It has all that a frame needs.
 class Loop {
   public:
-    Loop(SDL_GPUDevice* gpu, SDL_Window* window, rkui_sdl3_gpu_renderer* renderer,
-         screen::Screen& screen, const sim::Texts& texts)
-        : gpu_(gpu), window_(window), renderer_(renderer), screen_(&screen), texts_(&texts) {}
+    Loop(SDL_GPUDevice* gpu, const GameWindow& game, const sim::Texts& texts)
+        : gpu_(gpu), window_(game.window.get()), renderer_(game.renderer.get()),
+          screen_(game.screen.get()), texts_(&texts) {}
 
     // Gives false when the player closes the window.
     [[nodiscard]] std::expected<bool, std::string> show_frame() {
@@ -71,7 +85,7 @@ class Loop {
         }
         // The events come after the wait: a key that the player types during the
         // wait is then in this frame, and not in the next one.
-        const bool open = handle_events(*screen_);
+        const bool open = handle_events(window_, *screen_);
         Result result = target == nullptr ? Result{} : draw_frame(commands, target, width, height);
         if (!SDL_SubmitGPUCommandBuffer(commands) && result) {
             result = sdl_error(*texts_, sim::Key{"error.draw"});
@@ -114,27 +128,16 @@ class Loop {
 } // namespace
 
 Result run_window(SDL_GPUDevice* gpu, const Assets& assets) {
-    const Window window(SDL_CreateWindow("No Route Home", window_width, window_height,
-                                         SDL_WINDOW_HIGH_PIXEL_DENSITY));
-    if (window == nullptr || !SDL_ClaimWindowForGPUDevice(gpu, window.get())) {
+    const std::expected<GameWindow, std::string> game =
+        open_game(gpu, assets, start_width, start_height,
+                  SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_RESIZABLE);
+    if (!game) {
+        return std::unexpected(game.error());
+    }
+    if (!SDL_SetWindowMinimumSize(game->window.get(), smallest_width, smallest_height)) {
         return sdl_error(assets.texts, sim::Key{"error.window"});
     }
-    const ClaimedWindow claimed(window.get(), ReleaseWindow{gpu});
-    rkui_sdl3_gpu_renderer* made = nullptr;
-    if (rkui_sdl3_gpu_renderer_create(gpu, SDL_GetGPUSwapchainTextureFormat(gpu, window.get()),
-                                      &made) != RKUI_OK) {
-        return sdl_error(assets.texts, sim::Key{"error.graphics"});
-    }
-    const Renderer renderer(made);
-    const std::expected<std::unique_ptr<screen::Screen>, std::string> screen =
-        create_screen(made, assets);
-    if (!screen) {
-        return std::unexpected(screen.error());
-    }
-    if (!SDL_StartTextInput(window.get())) {
-        return sdl_error(assets.texts, sim::Key{"error.window"});
-    }
-    Loop loop(gpu, window.get(), made, **screen, assets.texts);
+    Loop loop(gpu, *game, assets.texts);
     while (true) {
         const std::expected<bool, std::string> open = loop.show_frame();
         if (!open) {

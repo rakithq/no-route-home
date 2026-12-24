@@ -23,9 +23,11 @@ struct TestScreen {
     std::string error;
     std::unique_ptr<screen::Screen> screen;
 
-    explicit TestScreen(std::string assets_folder = NO_ROUTE_HOME_ASSETS) {
+    explicit TestScreen(std::string assets_folder = NO_ROUTE_HOME_ASSETS,
+                        rkui_texture_interface textures = {}) {
         auto made = screen::Screen::create({
             .assets_folder = std::move(assets_folder),
+            .textures = textures,
             .mission = mission::first_mission(),
             .texts = real_texts(problems),
             .report = report_to(problems),

@@ -1,9 +1,10 @@
-# The program: the window, the graphics card, the input and the files. The
-# options are in their own library, so that a test can use them.
-add_library(no_route_home_options STATIC options.cpp)
-target_include_directories(no_route_home_options PUBLIC "${PROJECT_SOURCE_DIR}/src")
+# The program: the window, the graphics card, the input and the files. What needs
+# no SDL3 is in its own library, so that a test can use it.
+add_library(no_route_home_options STATIC measurement.cpp options.cpp)
+target_link_libraries(no_route_home_options PUBLIC no_route_home_screen)
 
-add_executable(no_route_home main.cpp frame.cpp screenshot.cpp window.cpp)
+add_executable(no_route_home
+    main.cpp frame.cpp game_window.cpp measure.cpp screenshot.cpp window.cpp)
 target_link_libraries(no_route_home PRIVATE
     no_route_home_options no_route_home_mission no_route_home_screen
     rakit::ui_sdl3_gpu SDL3::SDL3)

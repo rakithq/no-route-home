@@ -118,3 +118,64 @@ TEST_CASE("clear removes the output, and the prompt and the typed text stay") {
     line.print({{.text = "two", .style = normal}});
     CHECK(view(line, 20, 5) == "3[two]/1[$ ]2[l]/");
 }
+
+TEST_CASE("scroll shows older rows, and stops at the oldest and at the newest one") {
+    CommandLine line = with_prompt();
+    for (const char* text : {"a", "b", "c", "d"}) {
+        line.print({{.text = text, .style = normal}});
+    }
+    CHECK(view(line, 20, 3) == "3[c]/3[d]/1[$ ]/");
+    CHECK(!line.is_scrolled());
+    line.scroll(1, {.columns = 20, .rows = 3});
+    CHECK(view(line, 20, 3) == "3[b]/3[c]/3[d]/");
+    CHECK(line.is_scrolled());
+    line.scroll(9, {.columns = 20, .rows = 3});
+    CHECK(view(line, 20, 3) == "3[a]/3[b]/3[c]/");
+    line.scroll(-1, {.columns = 20, .rows = 3});
+    CHECK(view(line, 20, 3) == "3[b]/3[c]/3[d]/");
+    line.scroll(-9, {.columns = 20, .rows = 3});
+    CHECK(view(line, 20, 3) == "3[c]/3[d]/1[$ ]/");
+    CHECK(!line.is_scrolled());
+}
+
+TEST_CASE("scroll goes through the rows of a long line") {
+    CommandLine line = with_prompt();
+    line.print({{.text = "abcdefgh", .style = normal}});
+    line.type("xyz");
+    CHECK(view(line, 4, 2) == "1[$ ]2[xy]/2[z]/");
+    line.scroll(1, {.columns = 4, .rows = 2});
+    CHECK(view(line, 4, 2) == "3[efgh]/1[$ ]2[xy]/");
+    line.scroll(9, {.columns = 4, .rows = 2});
+    CHECK(view(line, 4, 2) == "3[abcd]/3[efgh]/");
+}
+
+TEST_CASE("with few rows, there is nothing to scroll") {
+    CommandLine line = with_prompt();
+    line.print({{.text = "a", .style = normal}});
+    line.scroll(1, {.columns = 20, .rows = 3});
+    CHECK(view(line, 20, 3) == "3[a]/1[$ ]/");
+    CHECK(!line.is_scrolled());
+}
+
+TEST_CASE("the view goes back to the newest row when the player types, and after clear") {
+    CommandLine line = with_prompt();
+    for (const char* text : {"a", "b", "c", "d"}) {
+        line.print({{.text = text, .style = normal}});
+    }
+    const auto scroll = [&line] {
+        line.scroll(1, {.columns = 20, .rows = 2});
+        CHECK(line.is_scrolled());
+    };
+    scroll();
+    line.type("x");
+    CHECK(view(line, 20, 2) == "3[d]/1[$ ]2[x]/");
+    scroll();
+    line.erase();
+    CHECK(view(line, 20, 2) == "3[d]/1[$ ]/");
+    scroll();
+    CHECK(line.enter().empty());
+    CHECK(view(line, 20, 2) == "3[d]/1[$ ]/");
+    scroll();
+    line.clear();
+    CHECK(view(line, 20, 2) == "1[$ ]/");
+}

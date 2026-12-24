@@ -57,6 +57,9 @@ class Screen {
     void erase();
     // The player pressed Enter.
     void enter();
+    // Moves the view of the shell by this number of rows: to older ones, or to newer
+    // ones when it is less than 0.
+    void scroll(std::ptrdiff_t rows);
 
     // Makes the next frame for a window of this size. The error is a message for
     // the player.
@@ -83,6 +86,7 @@ class Screen {
     [[nodiscard]] bool load_document();
     void read_simulation();
     void fill_rows();
+    [[nodiscard]] std::unexpected<std::string> missing_file_error() const;
 
     // The user data of each callback is the screen.
     static rkui_result load_file(void* user_data, const char* path, std::size_t path_length,
@@ -96,6 +100,9 @@ class Screen {
     rkui_texture_interface textures_;
     sim::Texts texts_;
     std::function<void(std::string_view)> report_;
+    // The UI reads these two from here.
+    std::string laptop_name_;
+    std::string laptop_address_;
     sim::Simulation simulation_;
     command_line::CommandLine command_line_;
     std::vector<Row> rows_;

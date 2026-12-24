@@ -16,11 +16,16 @@ std::optional<Options> read_options(std::span<const char* const> arguments) {
         options.version = true;
         return options;
     }
-    if (name == "--screenshot" && arguments.size() == 2) {
+    if (arguments.size() != 2 || std::string_view(arguments[1]).empty()) {
+        return std::nullopt;
+    }
+    if (name == "--screenshot") {
         options.screenshot = arguments[1];
-        if (!options.screenshot.empty()) {
-            return options;
-        }
+        return options;
+    }
+    if (name == "--measure") {
+        options.measure = arguments[1];
+        return options;
     }
     return std::nullopt;
 }

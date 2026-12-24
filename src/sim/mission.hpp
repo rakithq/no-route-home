@@ -39,6 +39,7 @@ struct User {
 
 struct Computer {
     std::string name;
+    std::string address;
     // The root folder has no name.
     Folder root;
     std::vector<User> users;

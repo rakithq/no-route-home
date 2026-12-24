@@ -1,4 +1,6 @@
 #include "app/frame.hpp"
+#include "app/measure.hpp"
+#include "app/measurement.hpp"
 #include "app/options.hpp"
 #include "app/screenshot.hpp"
 #include "app/sdl_handles.hpp"
@@ -52,7 +54,7 @@ std::expected<app::Assets, std::string> find_assets() {
     return assets;
 }
 
-app::Result run(const app::Options& options) {
+app::Result run(const app::Options& options, app::Clock::time_point start) {
     const std::expected<app::Assets, std::string> assets = find_assets();
     if (!assets) {
         return std::unexpected(assets.error());
@@ -66,30 +68,36 @@ app::Result run(const app::Options& options) {
     if (gpu == nullptr) {
         return app::sdl_error(assets->texts, sim::Key{"error.graphics"});
     }
-    return options.screenshot.empty()
-               ? app::run_window(gpu.get(), *assets)
-               : app::save_screenshot(gpu.get(), *assets, options.screenshot);
+    if (!options.screenshot.empty()) {
+        return app::save_screenshot(gpu.get(), *assets, options.screenshot);
+    }
+    if (!options.measure.empty()) {
+        return app::measure(gpu.get(), *assets, options.measure, start);
+    }
+    return app::run_window(gpu.get(), *assets);
 }
 
 } // namespace
 
 int main(int argc, char* argv[]) {
+    const app::Clock::time_point start = app::Clock::now();
     const std::span<const char* const> arguments(argv, static_cast<std::size_t>(argc));
     const std::optional<app::Options> options =
         app::read_options(arguments.empty() ? arguments : arguments.subspan(1));
     if (!options) {
         // This line is for scripts and developers, as the options are.
-        app::write_problem("usage: no-route-home [--version | --screenshot FILE.png]");
+        app::write_problem("usage: no-route-home "
+                           "[--version | --screenshot FILE.png | --measure FILE.csv]");
         return 2;
     }
     if (options->version) {
         return write_version() ? 0 : 1;
     }
-    const app::Result result = run(*options);
+    const app::Result result = run(*options, start);
     if (!result) {
         app::write_problem(result.error());
-        // --screenshot is for scripts, and a script cannot close a message box.
-        if (options->screenshot.empty()) {
+        // The other two are for scripts, and a script cannot close a message box.
+        if (options->screenshot.empty() && options->measure.empty()) {
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "No Route Home", result.error().c_str(),
                                      nullptr);
         }
