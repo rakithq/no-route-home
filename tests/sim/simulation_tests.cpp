@@ -389,7 +389,7 @@ TEST_CASE(
         const std::size_t caret = random() % (line.size() + 1);
         const Completion completion = game.complete(line, caret);
         CHECK(completion.start <= caret);
-        completed += completion.names.empty() ? 0 : 1;
+        completed += completion.names.empty() ? 0U : 1U;
         game.run(line);
         const Reading reading = game.read();
         for (const Line& output : reading.new_lines) {
