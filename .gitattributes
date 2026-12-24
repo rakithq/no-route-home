@@ -1,2 +1,6 @@
 * text=auto eol=lf
 *.bat text eol=crlf
+*.ttf binary
+*.png binary
+# The licenses of the fonts stay as their authors wrote them.
+assets/fonts/*.txt -text

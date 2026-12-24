@@ -27,6 +27,8 @@ WarningsAsErrors: '*'
 # Check each header of the project. clang-tidy matches these patterns against
 # the full path, so they must not depend on the folders above the repository.
 HeaderFilterRegex: '.*'
+# The UI library and SDL3 are not part of the game.
+ExcludeHeaderFilterRegex: '/(_deps|SDL3)/'
 CheckOptions:
   # `ui`, `x` and `y` say all that a reader needs.
   readability-identifier-length.MinimumParameterNameLength: 1

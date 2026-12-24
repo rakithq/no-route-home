@@ -1,0 +1,110 @@
+// What the player sees and types: this connects the simulation and the command line
+// to the UI.
+#pragma once
+
+#include "command_line/command_line.hpp"
+#include "rakit_ui.h"
+#include "sim/mission.hpp"
+#include "sim/output.hpp"
+#include "sim/simulation.hpp"
+#include "sim/texts.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <functional>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace no_route_home::screen {
+
+struct ScreenOptions {
+    // The folder of the assets (UTF-8), with a slash at the end.
+    std::string assets_folder;
+    // Makes the textures of the UI. All zero: the UI has no textures, for a test
+    // that draws nothing.
+    rkui_texture_interface textures{};
+    sim::Mission mission;
+    sim::Texts texts;
+    // Gets each problem that does not stop the game, for example a warning about
+    // a style sheet.
+    std::function<void(std::string_view)> report;
+};
+
+// The size of a picture in pixels.
+struct Size {
+    float width;
+    float height;
+};
+
+// It has no window: the app gives it the keys and the size, and draws the UI.
+class Screen {
+  public:
+    // Loads the UI documents. The error is a message for the player.
+    [[nodiscard]] static std::expected<std::unique_ptr<Screen>, std::string>
+    create(ScreenOptions options);
+
+    ~Screen() = default;
+    Screen(const Screen&) = delete;
+    Screen& operator=(const Screen&) = delete;
+    Screen(Screen&&) = delete;
+    Screen& operator=(Screen&&) = delete;
+
+    // The player typed this text (UTF-8).
+    void type(std::string_view text);
+    // The player pressed Backspace.
+    void erase();
+    // The player pressed Enter.
+    void enter();
+
+    // Makes the next frame for a window of this size. The error is a message for
+    // the player.
+    [[nodiscard]] std::expected<void, std::string> update(Size size, float delta_time);
+
+    // Gives the draw list.
+    [[nodiscard]] rkui_context* ui() const noexcept { return ui_.get(); }
+    [[nodiscard]] rkui_document document() const noexcept { return document_; }
+
+  private:
+    struct Destroy {
+        void operator()(rkui_context* context) const noexcept { rkui_context_destroy(context); }
+    };
+    // A part of a row, as the UI reads it.
+    struct Cell {
+        std::string text;
+        const char* style = "";
+    };
+    using Row = std::vector<Cell>;
+
+    explicit Screen(ScreenOptions options);
+
+    [[nodiscard]] bool create_ui();
+    [[nodiscard]] bool load_document();
+    void read_simulation();
+    void fill_rows();
+
+    // The user data of each callback is the screen.
+    static rkui_result load_file(void* user_data, const char* path, std::size_t path_length,
+                                 const void** out_data, std::size_t* out_size);
+    static void release_file(void* user_data, const void* data, std::size_t size);
+    static void report_diagnostic(void* user_data, const rkui_diagnostic* diagnostic);
+    static std::uint32_t count_rows(void* user_data);
+    static void bind_row(void* user_data, std::uint32_t index, rkui_item* item);
+
+    std::string assets_folder_;
+    rkui_texture_interface textures_;
+    sim::Texts texts_;
+    std::function<void(std::string_view)> report_;
+    sim::Simulation simulation_;
+    command_line::CommandLine command_line_;
+    std::vector<Row> rows_;
+    rkui_file_interface files_{};
+    // A file that the UI did not get.
+    std::string missing_file_;
+    std::unique_ptr<rkui_context, Destroy> ui_;
+    rkui_document document_ = 0;
+};
+
+} // namespace no_route_home::screen

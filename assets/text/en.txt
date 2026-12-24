@@ -1,0 +1,12 @@
+# All words of the game for the player, in English: one "key = text" in each
+# line. A name in braces is a place for a value.
+
+shell.unknown_command = {command}: this command does not exist
+shell.extra_word = {command}: too many words, remove "{word}"
+
+error.file = The game cannot read this file: {file}
+error.screen = The game cannot make its screen.
+error.window = The game cannot open a window: {cause}
+error.graphics = The game cannot start the graphics card. It needs a driver for Vulkan. {cause}
+error.draw = The game cannot draw: {cause}
+error.save = The game cannot save the picture: {cause}
