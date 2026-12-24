@@ -5,7 +5,6 @@
 #include "command_line/command_line.hpp"
 #include "rakit_ui.h"
 #include "sim/mission.hpp"
-#include "sim/output.hpp"
 #include "sim/simulation.hpp"
 #include "sim/texts.hpp"
 
