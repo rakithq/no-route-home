@@ -400,7 +400,7 @@ Simulation::Result<Simulation::Lines> Simulation::read_file(const Call& call,
                                      {.place = "size", .text = std::to_string(size->count)},
                                  }));
     }
-    return split_lines(*std::get_if<std::string>(&place->file->content));
+    return split_lines(std::get<std::string>(place->file->content));
 }
 
 std::string Simulation::usage_of(const Command& command) const {
