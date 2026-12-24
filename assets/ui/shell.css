@@ -20,7 +20,7 @@ body { margin: 0; background-color: #0b131d; color: #f3e9dc; font-family: "Barlo
        padding: 0.75rem 2rem; background-color: #130e16; display: flex; align-items: baseline;
        font-family: "Barlow Condensed"; line-height: 2.5rem; }
 #name { font-weight: 600; font-size: 1.875rem; }
-#address { margin-left: 2.125rem; font-weight: 500; font-size: 1.5625rem; color: #e9b98a; }
+#address, #clock { margin-left: 2.125rem; font-weight: 500; font-size: 1.5625rem; color: #e9b98a; }
 
 /* The panel has 17 rows of 66 characters. src/screen/screen.cpp has the same
  * numbers. A character is 0.6 of the font size wide. */

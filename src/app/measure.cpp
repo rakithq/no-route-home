@@ -76,8 +76,10 @@ class Stopwatch {
     time_frame(const std::function<void()>& act) {
         const Clock::time_point start = Clock::now();
         act();
-        const std::chrono::duration<float> delta_time = start - last_;
+        const Clock::duration elapsed = start - last_;
+        const std::chrono::duration<float> delta_time = elapsed;
         last_ = start;
+        game_->screen->advance(elapsed);
         constexpr screen::Size size{
             .width = static_cast<float>(picture_width),
             .height = static_cast<float>(picture_height),

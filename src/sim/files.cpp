@@ -97,6 +97,23 @@ std::expected<Place, PathError> find_place(Folder& root, const User& user, std::
     return Place{.folder = folders.back(), .folder_path = path_of(folders), .file = file};
 }
 
+Folder& make_folder(Folder& root, std::string_view path) {
+    Folder* folder = &root;
+    for (const auto part : std::views::split(path, '/')) {
+        const std::string_view name(part.begin(), part.end());
+        if (name.empty()) {
+            continue;
+        }
+        auto inner = std::ranges::find(folder->folders, name, &Folder::name);
+        if (inner == folder->folders.end()) {
+            inner = folder->folders.insert(inner,
+                                           {.name = std::string(name), .folders = {}, .files = {}});
+        }
+        folder = &*inner;
+    }
+    return *folder;
+}
+
 bool can_write(const User& user, std::string_view folder) {
     return has_right(user.can_write, folder);
 }

@@ -30,6 +30,10 @@ HeaderFilterRegex: '.*'
 # The UI library and SDL3 are not part of the game.
 ExcludeHeaderFilterRegex: '/(_deps|SDL3)/'
 CheckOptions:
+  # GCC's library defines the time literals, for example 10ms, in this private
+  # header, and the check does not know that <chrono> gives them. A type of
+  # <chrono> without its header is still an error.
+  misc-include-cleaner.IgnoreHeaders: 'bits/chrono\.h'
   # `ui`, `x` and `y` say all that a reader needs.
   readability-identifier-length.MinimumParameterNameLength: 1
   readability-identifier-length.MinimumVariableNameLength: 1

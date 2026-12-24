@@ -8,11 +8,13 @@
 #include "sim/simulation.hpp"
 #include "sim/texts.hpp"
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -55,11 +57,19 @@ class Screen {
     void type(std::string_view text);
     // The player pressed Backspace.
     void erase();
-    // The player pressed Enter.
+    // The player pressed Enter. This has no effect while a slow command runs, and the
+    // typed text stays.
     void enter();
+    // The player pressed Ctrl+C: stops the slow command.
+    void stop();
     // Moves the view of the shell by this number of rows: to older ones, or to newer
     // ones when it is less than 0.
     void scroll(std::ptrdiff_t rows);
+
+    // Moves the game forward by the time of one frame, at most by 250 ms. A longer time
+    // is not the time of a frame: the computer was in sleep mode, or the system gave the
+    // program no time while the player moved the window.
+    void advance(std::chrono::nanoseconds elapsed);
 
     // Makes the next frame for a window of this size. The error is a message for
     // the player.
@@ -84,6 +94,10 @@ class Screen {
 
     [[nodiscard]] bool create_ui();
     [[nodiscard]] bool load_document();
+    // Gives the text to the model. The UI reads it from here until the next call.
+    [[nodiscard]] bool bind_text(std::string_view name, const std::string& text) const;
+    // Changes the clock in the top bar when a new minute starts.
+    [[nodiscard]] bool show_clock();
     void read_simulation();
     void fill_rows();
     [[nodiscard]] std::unexpected<std::string> missing_file_error() const;
@@ -100,16 +114,25 @@ class Screen {
     rkui_texture_interface textures_;
     sim::Texts texts_;
     std::function<void(std::string_view)> report_;
-    // The UI reads these two from here.
+    // The UI reads these three from here.
     std::string laptop_name_;
     std::string laptop_address_;
+    std::string clock_;
     sim::Simulation simulation_;
     command_line::CommandLine command_line_;
+    std::chrono::local_seconds now_;
+    // The clock in the top bar shows this time.
+    std::optional<std::chrono::local_time<std::chrono::minutes>> shown_minute_;
+    // A slow command runs.
+    bool busy_ = false;
+    // The time that is not a full millisecond yet.
+    std::chrono::nanoseconds rest_{0};
     std::vector<Row> rows_;
     rkui_file_interface files_{};
     // A file that the UI did not get.
     std::string missing_file_;
     std::unique_ptr<rkui_context, Destroy> ui_;
+    rkui_model model_ = 0;
     rkui_document document_ = 0;
 };
 

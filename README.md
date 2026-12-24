@@ -3,12 +3,12 @@
 **A hacking game for Windows and Linux. Type commands in a shell, write your own
 scripts, and get out before the trace finds you.**
 
-![A shell panel in front of the map of a city at night: the player searches a file with cat, a pipe and grep](docs/images/shell.png)
+![A shell panel in front of the map of a city at night: the player scans a computer, connects to it and copies a file](docs/images/shell.png)
 
 > **Status: the start.** There is no mission to play yet. The program opens a window
 > with a shell, where you can go through the files of your laptop, read them, search
-> in them and delete them. The
-> [spec of the first milestone](docs/specs/m1-first-trace.md) tells what comes next.
+> in them and delete them. You can also scan a practice computer, connect to it and copy
+> a file. The [spec of the first milestone](docs/specs/m1-first-trace.md) tells what comes next.
 
 The game is not a tool for real attacks. All computers in it are fake, and it
 has no network code at all. A test checks this
@@ -21,7 +21,8 @@ sounds and music are not open and not in this repository. You can build and test
 the code without them.
 
 The repository has a small set of invented test content in their place: a laptop with
-some files, and a picture of a city. The content of the sold game is not in it.
+some files, a practice computer, and a picture of a city. The content of the sold game
+is not in it.
 
 ## Build and test
 
@@ -50,6 +51,20 @@ build/release/game/no-route-home
 Type `help` and press Enter to see all commands. `cat notes.txt | grep door` searches in
 a file. Backspace deletes. F11 changes to the full screen and back. All sizes follow the size of
 the window, down to 1280x720. Close the window to end the game.
+
+The practice computer has the address `192.0.2.10`:
+
+```text
+scan 192.0.2.10
+connect 192.0.2.10 80
+get tide-table.dat
+disconnect
+ls loot
+```
+
+These commands need game time, which runs as fast as real time. Ctrl+C stops a slow
+command. [An ADR](docs/adr/0002-fixed-steps-and-whole-numbers.md) tells how the game
+counts the time.
 
 | Option | What it does |
 | --- | --- |

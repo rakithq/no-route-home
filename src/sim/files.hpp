@@ -28,6 +28,10 @@ enum class PathError : std::uint8_t { missing, not_a_folder, no_right_to_read };
 [[nodiscard]] std::expected<Place, PathError>
 find_place(Folder& root, const User& user, std::string_view from, std::string_view path);
 
+// Gives the folder with this absolute path. Makes each folder of the path that is
+// not there.
+[[nodiscard]] Folder& make_folder(Folder& root, std::string_view path);
+
 // The folder is an absolute path.
 [[nodiscard]] bool can_write(const User& user, std::string_view folder);
 

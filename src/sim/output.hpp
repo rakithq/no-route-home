@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace no_route_home::sim {
@@ -21,5 +22,10 @@ struct Part {
 // of places for them.
 constexpr std::size_t max_parts = 6;
 using Line = std::vector<Part>;
+
+// A line with one part.
+[[nodiscard]] inline Line line_of(std::string text, Style style = Style::normal) {
+    return {{.text = std::move(text), .style = style}};
+}
 
 } // namespace no_route_home::sim

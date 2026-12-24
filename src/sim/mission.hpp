@@ -2,7 +2,9 @@
 // simulation reads it.
 #pragma once
 
+#include <chrono>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -35,6 +37,26 @@ struct User {
     // A right for a folder is also a right for all that is in it.
     std::vector<std::string> can_read;
     std::vector<std::string> can_write;
+    // A user without a password cannot log in.
+    std::optional<std::string> password = std::nullopt;
+};
+
+// Who gets in through a service.
+enum class Access : std::uint8_t {
+    // Everybody, as the user `guest`.
+    open,
+    // A user with a password.
+    login,
+    // A user with a password, and also `guest` without one.
+    weak,
+};
+
+// A program that waits on a port. The name and the version are invented.
+struct Service {
+    std::uint16_t port;
+    std::string name;
+    std::string version;
+    Access access;
 };
 
 struct Computer {
@@ -43,12 +65,28 @@ struct Computer {
     // The root folder has no name.
     Folder root;
     std::vector<User> users;
+    // With a service that is open or weak, the computer needs the user `guest`. The
+    // laptop has no services.
+    std::vector<Service> services;
+    // The absolute path of the folder that gets a log for each new connection.
+    std::string log_folder = "/log";
+};
+
+// The units of work of the slow commands. Not 0.
+struct Work {
+    std::uint32_t scan;
+    std::uint32_t connect;
 };
 
 struct Mission {
     // The computer of the player. The player is its first user, so it has one or
     // more.
     Computer laptop;
+    // The computers that the laptop can connect to.
+    std::vector<Computer> others;
+    // The game clock at the start.
+    std::chrono::local_seconds start;
+    Work work;
 };
 
 } // namespace no_route_home::sim

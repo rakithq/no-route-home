@@ -1,14 +1,14 @@
 #!/bin/sh
-# Types ls in the real window of the game on Linux, makes the window smaller, and
-# saves pictures of it. Then runs --measure. Its times are not a result, because the
-# runner has no graphics card.
+# Types ls and scan in the real window of the game on Linux, stops the scan, makes the
+# window smaller, and saves pictures of it. Then runs --measure. Its times are not a
+# result, because the runner has no graphics card.
 #
 #   sh tests/app/type_in_window.sh PROGRAM FOLDER
 #
 # Needs a display that nobody uses, for example with
 # xvfb-run -s "-screen 0 1600x900x24", and the programs xdotool and ImageMagick.
 #
-# Exit status: 0 when the typed text, the answer and the new size change the
+# Exit status: 0 when the typed text, the answer, Ctrl+C and the new size change the
 # picture, and the program ends without an error, also after --measure. 1 when not.
 set -eu
 
@@ -38,9 +38,11 @@ picture() {
     import -window root "$folder/$1.png"
 }
 
-# Gives true when two pictures are the same.
+# Gives true when two pictures are the same. It does not look at the top bar, because
+# the clock there changes each minute.
 same() {
-    compare -metric AE "$folder/$1.png" "$folder/$2.png" null: 2>/dev/null
+    area='[1600x836+0+64]'
+    compare -metric AE "$folder/$1.png$area" "$folder/$2.png$area" null: 2>/dev/null
 }
 
 # Takes the picture NAME again and again until it is not the picture OLD, and does
@@ -73,12 +75,39 @@ xdotool type 's'
 wait_for_change window-ls window-back
 xdotool key Return
 wait_for_change window-answer window-ls
+
+# The progress of a scan changes all the time, until Ctrl+C stops it.
+progress_moves() {
+    picture window-first
+    sleep 1
+    picture window-later
+    ! same window-first window-later
+}
+
+xdotool type 'scan 192.0.2.10'
+xdotool key Return
+wait_for_change window-scan window-answer
+# AltGr is Ctrl and Alt on some systems, and it types letters.
+xdotool key ctrl+alt+c
+progress_moves || fail "Ctrl+Alt+C stops the scan"
+xdotool key ctrl+c
+stopped=no
+for _ in 1 2; do
+    if ! progress_moves; then
+        stopped=yes
+        break
+    fi
+done
+picture window-stopped
+[ "$stopped" = yes ] || fail "Ctrl+C does not stop the scan"
+rm "$folder/window-first.png" "$folder/window-later.png"
+
 xdotool windowsize --sync "$window" 1280 720
-wait_for_change window-small window-answer
+wait_for_change window-small window-stopped
 
 # In the small window, the same picture is smaller. A window that the game does not
 # draw again has only a part of the old picture, and that is 0.15 away.
-convert "$folder/window-answer.png" -resize 1280x720 "$folder/expected.png"
+convert "$folder/window-stopped.png" -resize 1280x720 "$folder/expected.png"
 convert "$folder/window-small.png" -crop 1280x720+0+0 +repage "$folder/small.png"
 difference=$(compare -metric RMSE "$folder/expected.png" "$folder/small.png" null: 2>&1 |
     sed 's/.*(\(.*\)).*/\1/')

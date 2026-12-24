@@ -2,7 +2,7 @@
 #include "sim/mission.hpp"
 #include "sim/output.hpp"
 #include "sim/simulation.hpp"
-#include "sim/texts.hpp"
+#include "test_game.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -14,143 +14,7 @@
 #include <vector>
 
 using namespace no_route_home::sim;
-
-namespace {
-
-// Ann can read her home folder and /pub, and can write only in her home folder.
-Mission small_mission() {
-    const Folder music{
-        .name = "music",
-        .folders = {},
-        .files = {{.name = "song.mp3", .content = Kilobytes{12}}},
-    };
-    const Folder plans{
-        .name = "my plans",
-        .folders = {},
-        .files = {{.name = "best plan.txt", .content = "sleep\n"}},
-    };
-    const Folder ann{
-        .name = "ann",
-        .folders = {music, plans},
-        .files =
-            {
-                {.name = "todo.txt", .content = "buy milk\nbuy Milk; $5\n\nsell car"},
-                {.name = "bills.txt", .content = ""},
-            },
-    };
-    // The name of this folder starts with the name of the other one.
-    const Folder anna{
-        .name = "anna",
-        .folders = {{.name = "private", .folders = {}, .files = {}}},
-        .files = {{.name = "diary.txt", .content = "secret\n"}},
-    };
-    const Folder pub{
-        .name = "pub",
-        .folders = {},
-        .files = {{.name = "news.txt", .content = "no news\n"}},
-    };
-    return {
-        .laptop =
-            {
-                .name = "box",
-                .address = "192.0.2.1",
-                .root =
-                    {
-                        .name = "",
-                        .folders =
-                            {
-                                {
-                                    .name = "home",
-                                    .folders =
-                                        {ann, anna, {.name = "an", .folders = {}, .files = {}}},
-                                    .files = {},
-                                },
-                                pub,
-                            },
-                        .files = {},
-                    },
-                .users =
-                    {
-                        {
-                            .name = "ann",
-                            .home = "/home/ann",
-                            .can_read = {"/home/ann", "/pub"},
-                            .can_write = {"/home/ann"},
-                        },
-                    },
-            },
-    };
-}
-
-Simulation start(Mission mission = small_mission()) {
-    constexpr std::string_view texts = "shell.unknown_command = no command {command}\n"
-                                       "shell.extra_word = {command} does not use {word}\n"
-                                       "shell.missing_word = {command} needs more: {usage}\n"
-                                       "shell.sign = no sign {sign}\n"
-                                       "shell.open_quote = open quote\n"
-                                       "shell.empty_command = empty command\n"
-                                       "shell.no_input = {command} cannot read, {reader} can\n"
-                                       "help.example = Such as\n"
-                                       "help.about_one = More with\n"
-                                       "ls.usage = {command} [FOLDER]\n"
-                                       "ls.help = Lists\n"
-                                       "ls.more = No folder, no problem\n"
-                                       "cat.usage = {command} FILE\n"
-                                       "file.no_right_to_delete = {command}: keep {file}\n"
-                                       "file.not_a_file = {command}: {file} is a folder\n"
-                                       "file.no_text = {command}: {file} has {size} KB\n"
-                                       "file.missing = {command}: no {file}\n"
-                                       "file.not_a_folder = {command}: {file} is a file\n"
-                                       "file.no_right_to_read = {command}: do not read {file}\n";
-    return {std::move(mission), Texts(texts, [](std::string_view) {})};
-}
-
-// The line as text, with the first letter of the style before each part, for
-// example "p[ann@box:~$ ]c[ls]".
-std::string show(const Line& line) {
-    constexpr std::string_view letters = "pcndw";
-    std::string all;
-    for (const Part& part : line) {
-        all += letters[static_cast<std::size_t>(part.style)];
-        all += "[" + part.text + "]";
-    }
-    return all;
-}
-
-// The lines, each with a / at its end.
-std::string show(std::span<const Line> lines) {
-    std::string all;
-    for (const Line& line : lines) {
-        all += show(line) + "/";
-    }
-    return all;
-}
-
-std::string new_lines(Simulation& game) {
-    return show(game.read().new_lines);
-}
-
-// The output of one line in a new game.
-std::string output_of(std::string_view line) {
-    Simulation game = start();
-    game.run(line);
-    return new_lines(game);
-}
-
-// The output of the line, without the line itself.
-std::string answer(Simulation& game, std::string_view line) {
-    game.run(line);
-    const std::vector<Line> lines = game.read().new_lines;
-    return lines.empty() ? "no line" : show(std::span(lines).subspan(1));
-}
-
-// The text of the prompt after the line.
-std::string prompt_after(Simulation& game, std::string_view line) {
-    game.run(line);
-    return game.read().prompt.front().text;
-}
-
-} // namespace
+using namespace no_route_home::test;
 
 TEST_CASE("a new game shows a prompt with the user, the computer and the home folder") {
     Simulation game = start();
@@ -443,13 +307,17 @@ TEST_CASE("rm needs the right to read the folder too") {
 
 TEST_CASE("help lists each command in one line, and tells how to learn more") {
     Simulation game = start();
-    CHECK(answer(game, "help") == "c[help    ]n[help.help]/"
-                                  "c[ls      ]n[Lists]/"
-                                  "c[cd      ]n[cd.help]/"
-                                  "c[cat     ]n[cat.help]/"
-                                  "c[grep    ]n[grep.help]/"
-                                  "c[rm      ]n[rm.help]/"
-                                  "c[clear   ]n[clear.help]/"
+    CHECK(answer(game, "help") == "c[help         ]n[help.help]/"
+                                  "c[ls           ]n[Lists]/"
+                                  "c[cd           ]n[cd.help]/"
+                                  "c[cat          ]n[cat.help]/"
+                                  "c[grep         ]n[grep.help]/"
+                                  "c[rm           ]n[rm.help]/"
+                                  "c[scan         ]n[scan.help]/"
+                                  "c[connect      ]n[connect.help]/"
+                                  "c[disconnect   ]n[disconnect.help]/"
+                                  "c[get          ]n[get.help]/"
+                                  "c[clear        ]n[clear.help]/"
                                   "d[More with ]c[help ls]/");
 }
 
@@ -467,9 +335,9 @@ TEST_CASE("help with a wrong command or too many words gives a warning") {
 
 TEST_CASE("grep can search the help, and the lines keep their styles") {
     Simulation game = start();
-    CHECK(answer(game, "help | grep Lists") == "c[ls      ]n[Lists]/");
+    CHECK(answer(game, "help | grep Lists") == "c[ls           ]n[Lists]/");
     // The word can start in one part and end in the next one.
-    CHECK(answer(game, "help | grep \" Li\"") == "c[ls      ]n[Lists]/");
+    CHECK(answer(game, "help | grep \" Li\"") == "c[ls           ]n[Lists]/");
 }
 
 TEST_CASE("clear removes all lines before it, also the ones that nobody read") {
