@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <expected>
 #include <format>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -144,15 +145,15 @@ Simulation::read_connect_words(const Call& call) const {
         return std::unexpected(missing_word(*call.command));
     }
     words.address = places[0];
-    const std::optional<std::uint16_t> port = read_number(places[1]);
-    if (!port) {
+    const std::optional<std::uint32_t> port = read_number(places[1]);
+    if (!port || *port > std::numeric_limits<std::uint16_t>::max()) {
         return std::unexpected(
             texts_.get(Key{"connect.not_a_port"}, {
                                                       {.place = "command", .text = "connect"},
                                                       {.place = "port", .text = places[1]},
                                                   }));
     }
-    words.port = *port;
+    words.port = static_cast<std::uint16_t>(*port);
     return words;
 }
 

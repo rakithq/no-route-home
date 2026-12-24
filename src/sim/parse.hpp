@@ -51,6 +51,6 @@ struct LastWord {
 
 // A whole number that has only digits. Empty when the word is not one, or when it does not
 // fit in the type.
-[[nodiscard]] std::optional<std::uint16_t> read_number(std::string_view word);
+[[nodiscard]] std::optional<std::uint32_t> read_number(std::string_view word);
 
 } // namespace no_route_home::sim

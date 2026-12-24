@@ -129,6 +129,24 @@ TEST_CASE("three equal tasks need three times the time, and finish in the order 
                              "d[3 finished: scan 192.0.2.99]/w[scan: nobody at 192.0.2.99]/");
 }
 
+TEST_CASE("tasks that finish in the same step keep the order of their numbers") {
+    Simulation game = start_with_depot();
+    game.run("scan 192.0.2.30 &");
+    game.run("scan 192.0.2.98 &");
+    game.run("scan 192.0.2.99 &");
+    game.advance(10ms);
+    // This one runs a little longer than the other three.
+    game.run("scan 192.0.2.30 &");
+    static_cast<void>(game.read());
+    CHECK(answer(game, "wait")
+              .starts_with("d[1 finished: scan 192.0.2.30]/"
+                           "n[192.0.2.30 has no port]/"
+                           "d[2 finished: scan 192.0.2.98]/"
+                           "w[scan: nobody at 192.0.2.98]/"
+                           "d[3 finished: scan 192.0.2.99]/"
+                           "w[scan: nobody at 192.0.2.99]/d[waited "));
+}
+
 // 17 tasks cannot have exactly the same part.
 TEST_CASE("the rest of a division goes to the task with the lowest number") {
     Simulation game = start_with_depot();
@@ -231,6 +249,18 @@ TEST_CASE("first gives a task three parts of the speed, and each other task one"
     CHECK(new_lines(game).starts_with("d[1 finished: scan 192.0.2.30]/"));
 }
 
+TEST_CASE("the time left counts a step that the task needs only in part") {
+    Simulation game = start_with_depot();
+    game.run("scan 192.0.2.30 &");
+    game.run("scan 192.0.2.98 &");
+    game.run("scan 192.0.2.99 &");
+    game.run("first 2");
+    game.advance(30ms);
+    static_cast<void>(game.read());
+    // 1330 steps and a third of a step.
+    CHECK(answer(game, "tasks | grep 98") == "n[[2]   ]d[0 %, 13.4 s   ]c[scan 192.0.2.98]/");
+}
+
 TEST_CASE("only one task is first") {
     Simulation game = start_with_depot();
     game.run("scan 192.0.2.30 &");
@@ -257,6 +287,7 @@ TEST_CASE("first needs the number of a task that runs") {
     CHECK(answer(game, "first 1") == "w[first: no task 1]/");
     game.run("scan 192.0.2.30 &");
     static_cast<void>(game.read());
+    CHECK(answer(game, "first 01") == "d[1 is first: scan 192.0.2.30]/");
     for (const std::string number : {"0", "2", "-1", "1x", "one", "4294967297"}) {
         CHECK(answer(game, "first " + number) == "w[first: no task " + number + "]/");
     }

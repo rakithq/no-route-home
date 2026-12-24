@@ -39,7 +39,8 @@ constexpr std::uint64_t units_of_step = units_of_second * step_length / std::chr
 static_assert(units_of_step > 0);
 
 // Tasks share the speed, so they count their work in small parts of a unit. All numbers
-// from 1 to 16 divide this one, so that equal tasks finish in the same step.
+// from 1 to 16 divide this one, so that equal tasks with up to 16 shares finish in the
+// same step.
 constexpr std::uint64_t parts_of_unit = 720'720;
 constexpr std::uint64_t parts_of_step = units_of_step * parts_of_unit;
 
@@ -367,9 +368,7 @@ bool Simulation::step() {
     for (Task& task : tasks_) {
         task.done += speed_of(task, shares);
     }
-    const auto runs = [](const Task& task) {
-        return task.done < task.slow_work.units * parts_of_unit;
-    };
+    const auto runs = [](const Task& task) { return task.done < work_of(task); };
     if (std::ranges::all_of(tasks_, runs)) {
         return false;
     }
@@ -384,6 +383,10 @@ bool Simulation::step() {
         finish_line(task.calls, task.slow_work.finish(*this));
     }
     return true;
+}
+
+std::uint64_t Simulation::work_of(const Task& task) noexcept {
+    return task.slow_work.units * parts_of_unit;
 }
 
 bool Simulation::needs_connection(const Task& task) noexcept {
@@ -700,14 +703,15 @@ Simulation::Result<Simulation::Lines> Simulation::tasks(const Call& /*call*/,
 }
 
 Simulation::Result<Simulation::Lines> Simulation::first(const Call& call, const Lines& /*input*/) {
-    const std::string& number = call.values.front();
-    const auto found = std::ranges::find_if(
-        tasks_, [&number](const Task& task) { return std::to_string(task.number) == number; });
+    const std::string& word = call.values.front();
+    const std::optional<std::uint32_t> number = read_number(word);
+    const auto found =
+        std::ranges::find_if(tasks_, [&number](const Task& task) { return task.number == number; });
     if (found == tasks_.end()) {
         return std::unexpected(
             texts_.get(Key{"first.no_task"}, {
                                                  {.place = "command", .text = call.command->name},
-                                                 {.place = "number", .text = number},
+                                                 {.place = "number", .text = word},
                                              }));
     }
     for (Task& task : tasks_) {
@@ -860,7 +864,7 @@ Line Simulation::progress() const {
         return {};
     }
     constexpr std::uint64_t bar_length = 40;
-    const std::uint64_t work = task->slow_work.units * parts_of_unit;
+    const std::uint64_t work = work_of(*task);
     const auto bar = static_cast<std::size_t>(task->done * bar_length / work);
     return {
         {
@@ -873,7 +877,7 @@ Line Simulation::progress() const {
 
 std::string Simulation::progress_of(const Task& task) const {
     constexpr std::uint64_t percent = 100;
-    const std::uint64_t work = task.slow_work.units * parts_of_unit;
+    const std::uint64_t work = work_of(task);
     const std::uint64_t speed = speed_of(task, all_shares());
     const std::uint64_t steps = (work - task.done + speed - 1) / speed;
     return texts_.get(Key{"task.progress"},

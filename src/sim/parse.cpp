@@ -125,8 +125,8 @@ std::string write_word(std::string_view word) {
     return plain ? std::string(word) : "\"" + std::string(word) + "\"";
 }
 
-std::optional<std::uint16_t> read_number(std::string_view word) {
-    std::uint16_t number = 0;
+std::optional<std::uint32_t> read_number(std::string_view word) {
+    std::uint32_t number = 0;
     const char* const end = std::to_address(word.end());
     const auto [rest, error] = std::from_chars(std::to_address(word.begin()), end, number);
     if (error != std::errc{} || rest != end) {

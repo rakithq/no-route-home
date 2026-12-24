@@ -184,6 +184,8 @@ class Simulation {
     // finishes.
     bool step();
     [[nodiscard]] static bool needs_connection(const Task& task) noexcept;
+    // All the work of the task, in small parts of a unit.
+    [[nodiscard]] static std::uint64_t work_of(const Task& task) noexcept;
     // The shares of all tasks.
     [[nodiscard]] std::uint64_t all_shares() const;
     // The work that this task gets in one step, in small parts of a unit.

@@ -55,5 +55,5 @@ lose a mission because of this.
 - When two tasks share the speed of the laptop, one unit for each step is too large. A
   task thus counts its work in small parts of a unit, which are also whole numbers. A unit
   has 720,720 parts, because all numbers from 1 to 16 divide it: equal tasks then finish in
-  the same step. With more tasks, the rest of the division goes to the task with the lowest
-  number.
+  the same step. A task has one share of the speed, and three after `first`. With more than
+  16 shares, the rest of the division goes to the task with the lowest number.

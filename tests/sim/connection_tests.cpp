@@ -439,7 +439,8 @@ RandomEntry random_entry(std::mt19937& random) {
     default:
         break;
     }
-    const std::vector<std::string_view> pieces{
+    // A line starts with one of these.
+    const std::vector<std::string_view> starts{
         "scan ",
         "connect ",
         "disconnect",
@@ -455,25 +456,16 @@ RandomEntry random_entry(std::mt19937& random) {
         "wait 1",
         "wait ",
         "scan 192.0.2.30 &",
-        " &",
-        "192.0.2.20",
-        "192.0.2.30 ",
-        "21 ",
-        "80 ",
-        "2210 ",
-        "-u ",
-        "guest ",
-        "mia ",
-        "-p ",
-        "\"tin roof\" ",
-        "list.txt",
-        "/log",
-        " | grep ",
-        "photo.dat",
     };
-    std::string line(pieces[random() % 15]);
+    const std::vector<std::string_view> more{
+        " &",   "192.0.2.20", "192.0.2.30 ", "21 ", "80 ",           "2210 ",
+        "-u ",  "guest ",     "mia ",        "-p ", "\"tin roof\" ", "list.txt",
+        "/log", " | grep ",   "photo.dat",
+    };
+    std::string line(starts[random() % starts.size()]);
     for (std::size_t left = random() % 5; left > 0; --left) {
-        line += pieces[random() % pieces.size()];
+        const std::size_t piece = random() % (starts.size() + more.size());
+        line += piece < starts.size() ? starts[piece] : more[piece - starts.size()];
     }
     return {.line = std::move(line), .pause = std::chrono::milliseconds{random() % 6000}};
 }
