@@ -47,6 +47,18 @@ double value_at(std::span<const double> sorted, std::size_t percent) {
     return sorted[(((sorted.size() * percent) + all - 1) / all) - 1];
 }
 
+// A name can have commas, for example the one of a software driver.
+std::string in_quotes(std::string_view text) {
+    std::string quoted = "\"";
+    for (const char sign : text) {
+        quoted += sign;
+        if (sign == '"') {
+            quoted += sign;
+        }
+    }
+    return quoted + '"';
+}
+
 template <class Frames> std::string summary_of(std::string_view name, const Frames& frames) {
     constexpr double slow = 16.7;
     constexpr std::size_t half = 50;
@@ -76,7 +88,7 @@ std::span<const Action> measured_actions() noexcept {
 std::string to_text(const Measurement& measurement) {
     std::string text =
         std::format("version,{}\ngraphics_card,{}\nsize,{}x{}\nstart_ms,{:.1f}\n",
-                    measurement.version, measurement.graphics_card, measurement.width,
+                    measurement.version, in_quotes(measurement.graphics_card), measurement.width,
                     measurement.height, measurement.start.count());
     if (measurement.memory_megabytes) {
         text += std::format("memory_mb,{:.1f}\n", *measurement.memory_megabytes);

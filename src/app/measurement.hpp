@@ -50,8 +50,8 @@ struct Measurement {
     std::vector<FrameTime> frames;
 };
 
-// Three tables with commas: the computer, a summary of each action, and all
-// frames. A slow frame needs 16.7 ms or more.
+// Three tables with commas: the program with its graphics card, a summary of each
+// action, and all frames. A slow frame needs 16.7 ms or more.
 [[nodiscard]] std::string to_text(const Measurement& measurement);
 
 } // namespace no_route_home::app

@@ -31,7 +31,7 @@ std::vector<std::string> run(const test::TestScreen& test, std::string_view name
 TEST_CASE("the file of a measurement has a summary, and then the time of each frame") {
     const app::Measurement measurement{
         .version = "1.2.3",
-        .graphics_card = "A card",
+        .graphics_card = "A \"fast\" card, 256 bits",
         .width = 1920,
         .height = 1080,
         .start = app::Milliseconds(412.34),
@@ -45,7 +45,7 @@ TEST_CASE("the file of a measurement has a summary, and then the time of each fr
             },
     };
     CHECK(app::to_text(measurement) == "version,1.2.3\n"
-                                       "graphics_card,A card\n"
+                                       "graphics_card,\"A \"\"fast\"\" card, 256 bits\"\n"
                                        "size,1920x1080\n"
                                        "start_ms,412.3\n"
                                        "memory_mb,98.8\n"

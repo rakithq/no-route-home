@@ -15,7 +15,6 @@
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_video.h>
 
-#include <array>
 #include <chrono>
 #include <expected>
 #include <fstream>
@@ -59,19 +58,6 @@ bool read_events() {
     return open;
 }
 
-GpuTexture make_picture(SDL_GPUDevice* gpu, SDL_GPUTextureFormat format) {
-    SDL_GPUTextureCreateInfo picture{};
-    picture.type = SDL_GPU_TEXTURETYPE_2D;
-    picture.format = format;
-    // NOLINTNEXTLINE(bugprone-signed-bitwise): the macros are from SDL3.
-    picture.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
-    picture.width = picture_width;
-    picture.height = picture_height;
-    picture.layer_count_or_depth = 1;
-    picture.num_levels = 1;
-    return {SDL_CreateGPUTexture(gpu, &picture), ReleaseTexture{gpu}};
-}
-
 // Draws each frame in a picture of its own, and copies the picture to the window
 // later. A frame that draws in the window waits on the graphics card until the
 // display lets go of an old picture, and its time is then the time of the
@@ -80,7 +66,8 @@ class Stopwatch {
   public:
     Stopwatch(SDL_GPUDevice* gpu, const GameWindow& game, const sim::Texts& texts)
         : gpu_(gpu), game_(&game), texts_(&texts),
-          picture_(make_picture(gpu, SDL_GetGPUSwapchainTextureFormat(gpu, game.window.get()))) {}
+          picture_(make_picture(gpu, SDL_GetGPUSwapchainTextureFormat(gpu, game.window.get()),
+                                {.width = picture_width, .height = picture_height})) {}
 
     [[nodiscard]] bool valid() const noexcept { return picture_ != nullptr; }
 
@@ -104,7 +91,7 @@ class Stopwatch {
         }
         const bool drawn = draw(*game_->screen, game_->renderer.get(), commands, picture_.get(),
                                 picture_width, picture_height);
-        if (!finish(commands) || !drawn) {
+        if (!finish(gpu_, commands) || !drawn) {
             return draw_error();
         }
         return Clock::now() - start;
@@ -134,20 +121,12 @@ class Stopwatch {
             copy.filter = SDL_GPU_FILTER_LINEAR;
             SDL_BlitGPUTexture(commands, &copy);
         }
-        return finish(commands) ? Result{} : draw_error();
+        return finish(gpu_, commands) ? Result{} : draw_error();
     }
 
   private:
     [[nodiscard]] std::unexpected<std::string> draw_error() const {
         return sdl_error(*texts_, sim::Key{"error.draw"});
-    }
-
-    // Sends the commands, and waits until the graphics card did them.
-    [[nodiscard]] bool finish(SDL_GPUCommandBuffer* commands) const {
-        const GpuFence done(SDL_SubmitGPUCommandBufferAndAcquireFence(commands),
-                            ReleaseFence{gpu_});
-        const std::array<SDL_GPUFence*, 1> fences{done.get()};
-        return done != nullptr && SDL_WaitForGPUFences(gpu_, true, fences.data(), 1);
     }
 
     SDL_GPUDevice* gpu_;
@@ -161,6 +140,10 @@ class Stopwatch {
 
 Result measure(SDL_GPUDevice* gpu, const Assets& assets, const std::string& file,
                Clock::time_point start) {
+    // A wrong file name has to stop the program now, and not after all frames.
+    if (!SDL_SaveFile(file.c_str(), "", 0)) {
+        return sdl_error(assets.texts, sim::Key{"error.save"});
+    }
     const std::expected<GameWindow, std::string> game =
         open_game(gpu, assets, window_width, window_height, SDL_WINDOW_HIGH_PIXEL_DENSITY);
     if (!game) {

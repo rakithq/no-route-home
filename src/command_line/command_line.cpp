@@ -68,6 +68,12 @@ Rows wrap(const Line& line, std::size_t columns) {
     return result;
 }
 
+// The number of rows that wrap() makes for this number of characters, without the
+// work to make them.
+std::size_t row_count(std::size_t characters, std::size_t columns) {
+    return (std::max<std::size_t>(characters, 1) + columns - 1) / columns;
+}
+
 } // namespace
 
 void CommandLine::set_prompt(Line prompt) {
@@ -111,10 +117,9 @@ Line CommandLine::input() const {
 
 void CommandLine::scroll(std::ptrdiff_t rows, Size size) {
     // The input line has one more cell, for the caret.
-    std::size_t all_rows = (characters_of(input()) / size.columns) + 1;
+    std::size_t all_rows = row_count(characters_of(input()) + 1, size.columns);
     for (const Line& line : output_) {
-        const std::size_t characters = std::max<std::size_t>(characters_of(line), 1);
-        all_rows += (characters + size.columns - 1) / size.columns;
+        all_rows += row_count(characters_of(line), size.columns);
     }
     const std::size_t most = all_rows > size.rows ? all_rows - size.rows : 0;
     scrolled_ = static_cast<std::size_t>(std::clamp<std::ptrdiff_t>(

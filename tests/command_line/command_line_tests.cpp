@@ -149,6 +149,15 @@ TEST_CASE("scroll goes through the rows of a long line") {
     CHECK(view(line, 4, 2) == "3[abcd]/3[efgh]/");
 }
 
+TEST_CASE("scroll counts an empty line as one row") {
+    CommandLine line = with_prompt();
+    line.print({{.text = "a", .style = normal}});
+    line.print({});
+    line.print({{.text = "", .style = normal}});
+    line.scroll(9, {.columns = 20, .rows = 2});
+    CHECK(view(line, 20, 2) == "3[a]//");
+}
+
 TEST_CASE("with few rows, there is nothing to scroll") {
     CommandLine line = with_prompt();
     line.print({{.text = "a", .style = normal}});

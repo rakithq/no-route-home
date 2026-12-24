@@ -53,16 +53,19 @@ TEST_CASE("the top bar shows the name and the address of the laptop") {
     CHECK(bottom_of(bar) < test.box_of(test.find_all("#panel")[0]).y);
 }
 
-TEST_CASE("the city is behind the full window") {
+TEST_CASE("the city fills the window, also a high one") {
     const TestScreen test;
     REQUIRE(test.screen != nullptr);
-    REQUIRE(test.update(1280.0F, 720.0F));
-    REQUIRE(test.find_all("#city").size() == 1);
-    const rkui_rect city = test.box_of(test.find_all("#city")[0]);
-    CHECK(city.x == 0.0F);
-    CHECK(city.y == 0.0F);
-    CHECK(std::abs(city.width - 1280.0F) < 1.0F);
-    CHECK(std::abs(city.height - 720.0F) < 1.0F);
+    for (const float height : {720.0F, 1400.0F}) {
+        REQUIRE(test.update(1280.0F, height));
+        REQUIRE(test.find_all("#city").size() == 1);
+        const rkui_rect city = test.box_of(test.find_all("#city")[0]);
+        CHECK(city.x == 0.0F);
+        CHECK(city.y == 0.0F);
+        CHECK(std::abs(city.height - height) < 1.0F);
+        // The picture keeps its form.
+        CHECK(std::abs(city.width - (height * 16.0F / 9.0F)) < 1.0F);
+    }
 }
 
 TEST_CASE("a typed key is in the next frame, and Backspace deletes it") {

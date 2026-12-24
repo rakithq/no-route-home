@@ -23,7 +23,7 @@ namespace no_route_home::screen {
 namespace {
 
 // The size of the shell panel in assets/ui/shell.css. It is the same for each
-// size of the window, because all sizes follow the height of the window.
+// size of the window, because all sizes in the panel follow the window.
 constexpr command_line::Size panel{.columns = 66, .rows = 17};
 
 // The places for the parts of a line in assets/ui/shell.html. The caret has the
@@ -118,8 +118,8 @@ bool Screen::create_ui() {
 bool Screen::load_document() {
     constexpr std::string_view model_name = "shell";
     constexpr std::string_view list_name = "rows";
-    constexpr std::string_view name_name = "name";
-    constexpr std::string_view address_name = "address";
+    constexpr std::string_view laptop_name = "name";
+    constexpr std::string_view laptop_address = "address";
     rkui_binding name{};
     name.struct_size = sizeof(name);
     name.type = RKUI_BINDING_STRING;
@@ -133,8 +133,8 @@ bool Screen::load_document() {
     rkui_model model = 0;
     const std::string path = assets_folder_ + "ui/shell.html";
     return rkui_model_create(ui(), model_name.data(), model_name.size(), &model) == RKUI_OK &&
-           rkui_model_bind(ui(), model, name_name.data(), name_name.size(), &name) == RKUI_OK &&
-           rkui_model_bind(ui(), model, address_name.data(), address_name.size(), &address) ==
+           rkui_model_bind(ui(), model, laptop_name.data(), laptop_name.size(), &name) == RKUI_OK &&
+           rkui_model_bind(ui(), model, laptop_address.data(), laptop_address.size(), &address) ==
                RKUI_OK &&
            rkui_model_bind(ui(), model, list_name.data(), list_name.size(), &rows) == RKUI_OK &&
            rkui_document_load(ui(), path.data(), path.size(), &document_) == RKUI_OK;

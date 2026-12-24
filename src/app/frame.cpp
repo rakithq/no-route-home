@@ -1,5 +1,6 @@
 #include "app/frame.hpp"
 
+#include "app/sdl_handles.hpp"
 #include "mission/first_mission.hpp"
 #include "rakit_ui.h"
 #include "rakit_ui_sdl3_gpu.h"
@@ -11,6 +12,7 @@
 #include <SDL3/SDL_log.h>
 #include <SDL3/SDL_stdinc.h>
 
+#include <array>
 #include <expected>
 #include <memory>
 #include <string>
@@ -63,6 +65,25 @@ bool draw(const screen::Screen& screen, rkui_sdl3_gpu_renderer* renderer,
     const rkui_result drawn = rkui_sdl3_gpu_renderer_draw(renderer, commands, pass, width, height);
     SDL_EndGPURenderPass(pass);
     return drawn == RKUI_OK;
+}
+
+GpuTexture make_picture(SDL_GPUDevice* gpu, SDL_GPUTextureFormat format, PixelSize size) {
+    SDL_GPUTextureCreateInfo picture{};
+    picture.type = SDL_GPU_TEXTURETYPE_2D;
+    picture.format = format;
+    // NOLINTNEXTLINE(bugprone-signed-bitwise): the macros are from SDL3.
+    picture.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    picture.width = size.width;
+    picture.height = size.height;
+    picture.layer_count_or_depth = 1;
+    picture.num_levels = 1;
+    return {SDL_CreateGPUTexture(gpu, &picture), ReleaseTexture{gpu}};
+}
+
+bool finish(SDL_GPUDevice* gpu, SDL_GPUCommandBuffer* commands) {
+    const GpuFence done(SDL_SubmitGPUCommandBufferAndAcquireFence(commands), ReleaseFence{gpu});
+    const std::array<SDL_GPUFence*, 1> fences{done.get()};
+    return done != nullptr && SDL_WaitForGPUFences(gpu, true, fences.data(), 1);
 }
 
 } // namespace no_route_home::app

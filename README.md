@@ -21,7 +21,7 @@ sounds and music are not open and not in this repository. You can build and test
 the code without them.
 
 The repository has a small set of invented test content in their place: a laptop with
-some files. The content of the sold game is not in it.
+some files, and a picture of a city. The content of the sold game is not in it.
 
 ## Build and test
 

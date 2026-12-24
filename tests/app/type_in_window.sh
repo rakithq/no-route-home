@@ -1,6 +1,7 @@
 #!/bin/sh
 # Types ls in the real window of the game on Linux, makes the window smaller, and
-# saves pictures of it.
+# saves pictures of it. Then runs --measure. Its times are not a result, because the
+# runner has no graphics card.
 #
 #   sh tests/app/type_in_window.sh PROGRAM FOLDER
 #
@@ -8,7 +9,7 @@
 # xvfb-run -s "-screen 0 1600x900x24", and the programs xdotool and ImageMagick.
 #
 # Exit status: 0 when the typed text, the answer and the new size change the
-# picture, and the program ends without an error. 1 when not.
+# picture, and the program ends without an error, also after --measure. 1 when not.
 set -eu
 
 if [ $# -ne 2 ]; then
@@ -74,10 +75,23 @@ xdotool key Return
 wait_for_change window-answer window-ls
 xdotool windowsize --sync "$window" 1280 720
 wait_for_change window-small window-answer
+
+# In the small window, the same picture is smaller. A window that the game does not
+# draw again has only a part of the old picture, and that is 0.15 away.
+convert "$folder/window-answer.png" -resize 1280x720 "$folder/expected.png"
+convert "$folder/window-small.png" -crop 1280x720+0+0 +repage "$folder/small.png"
+difference=$(compare -metric RMSE "$folder/expected.png" "$folder/small.png" null: 2>&1 |
+    sed 's/.*(\(.*\)).*/\1/')
+awk "BEGIN { exit !($difference < 0.06) }" ||
+    fail "the small window does not show the full screen of the game: $difference"
+rm "$folder/expected.png" "$folder/small.png"
 rm "$folder/black.png"
 
 # SDL changes this signal into the event that closes the window.
 kill -TERM "$game"
 trap - EXIT
 wait "$game" || fail "the game ended with an error"
+
+"$program" --measure "$folder/times.csv" || fail "--measure does not work"
+grep '^all,1800,' "$folder/times.csv" || fail "--measure does not write all frames"
 echo "type_in_window: the window shows the typed text and the answer, and can change its size"

@@ -1,6 +1,6 @@
 # Benchmarks
 
-The speed targets of the game are for a laptop with integrated graphics, at 1920x1080:
+The speed targets of the game are for a real Linux laptop with integrated graphics, at 1920x1080:
 
 | Target | Limit |
 | --- | --- |
@@ -11,7 +11,7 @@ The speed targets of the game are for a laptop with integrated graphics, at 1920
 
 ## Results
 
-The laptop has no results yet.
+There are no results yet.
 
 ## How to measure
 
@@ -32,7 +32,7 @@ A window opens, and the program plays three actions of 600 frames each:
 - **scrolling**: three rows in each frame, to older output and back.
 
 On a display with 60 pictures per second, this needs about 30 seconds. The file has the
-computer, a summary for each action, and then the time of each frame. In the summary,
+version and the graphics card, a summary for each action, and then the time of each frame. In the summary,
 `slow_frames` counts the frames of 16.7 ms or more, and `p99_ms` is the time that 99 of
 100 frames do not go over.
 
