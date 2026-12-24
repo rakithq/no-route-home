@@ -95,11 +95,23 @@ class Simulation {
         std::function<Result<Lines>(Simulation&)> finish;
     };
     struct Task {
+        // A task in the background has a number from 1. The task that keeps the shell busy
+        // has the number 0.
+        std::uint32_t number;
+        // The line of the player, without &.
+        std::string line;
         // The slow command, and then the commands that read its output.
         std::vector<Call> calls;
         SlowWork slow_work;
-        // The units that are done.
-        std::uint64_t done;
+        // The work that is done, in small parts of a unit.
+        std::uint64_t done = 0;
+        // Its shares of the speed.
+        std::uint64_t shares = 1;
+    };
+    // A line that is correct.
+    struct Order {
+        std::vector<Call> calls;
+        bool background;
     };
 
     // The words after `connect`.
@@ -120,7 +132,7 @@ class Simulation {
     static std::span<const Command> commands() noexcept;
 
     // Checks the full line before a command runs.
-    [[nodiscard]] Result<std::vector<Call>> read_line(std::string_view line) const;
+    [[nodiscard]] Result<Order> read_line(std::string_view line) const;
     [[nodiscard]] Result<const Command*> find_command(std::string_view name) const;
     [[nodiscard]] Result<Call> read_command(Words words, bool after_pipe) const;
 
@@ -141,6 +153,10 @@ class Simulation {
     Result<Lines> clear(const Call& call, const Lines& input);
 
     Result<Lines> disconnect(const Call& call, const Lines& input);
+
+    Result<Lines> tasks(const Call& call, const Lines& input);
+    Result<Lines> first(const Call& call, const Lines& input);
+    Result<Lines> wait(const Call& call, const Lines& input);
 
     // The slow commands. An error here comes before the work starts.
     Result<SlowWork> scan(const Call& call);
@@ -164,8 +180,14 @@ class Simulation {
 
     // Sends the output of the first command through the other ones, and shows it.
     void finish_line(std::span<const Call> calls, Result<Lines> output);
-    // Does all that happens in one step of the clock.
-    void step();
+    // Does all that happens in one step of the clock. The result is true when a task
+    // finishes.
+    bool step();
+    [[nodiscard]] static bool needs_connection(const Task& task) noexcept;
+    // The shares of all tasks.
+    [[nodiscard]] std::uint64_t all_shares() const;
+    // The work that this task gets in one step, in small parts of a unit.
+    [[nodiscard]] std::uint64_t speed_of(const Task& task, std::uint64_t all_shares) const;
     [[nodiscard]] Part way_in(Access access) const;
     // A message about a computer. `command` is the name of the command.
     [[nodiscard]] std::string net_message(Key key, std::string_view command,
@@ -181,6 +203,13 @@ class Simulation {
     [[nodiscard]] std::string missing_word(const Command& command) const;
     [[nodiscard]] std::string extra_word(const Command& command, std::string_view word) const;
     [[nodiscard]] std::string file_message(Key key, const Call& call, std::string_view path) const;
+    // How much is done, and the time that is left when the speed does not change.
+    [[nodiscard]] std::string progress_of(const Task& task) const;
+    // A line about a task in the background.
+    [[nodiscard]] Line task_line(Key key, const Task& task) const;
+
+    // The task that keeps the shell busy, or null.
+    [[nodiscard]] const Task* foreground() const noexcept;
 
     // Where the file commands work: on the connected computer, or on the laptop.
     [[nodiscard]] Computer& computer() noexcept;
@@ -202,8 +231,11 @@ class Simulation {
     std::chrono::milliseconds time_{0};
     // The time that is not a full step yet.
     std::chrono::milliseconds rest_{0};
-    // The task that keeps the shell busy.
-    std::optional<Task> foreground_;
+    // In the order of their start. The task that keeps the shell busy is the last one,
+    // because no other one can start while it runs.
+    std::vector<Task> tasks_;
+    // The number of the last task that started in the background.
+    std::uint32_t last_number_ = 0;
     bool cleared_ = false;
     std::vector<Line> new_lines_;
 };

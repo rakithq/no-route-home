@@ -2,20 +2,18 @@
 #include "sim/files.hpp"
 #include "sim/mission.hpp"
 #include "sim/output.hpp"
+#include "sim/parse.hpp"
 #include "sim/simulation.hpp"
 #include "sim/texts.hpp"
 
 #include <algorithm>
-#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <format>
-#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -146,14 +144,15 @@ Simulation::read_connect_words(const Call& call) const {
         return std::unexpected(missing_word(*call.command));
     }
     words.address = places[0];
-    const std::string_view port = places[1];
-    const char* const end = std::to_address(port.end());
-    const auto [rest, error] = std::from_chars(std::to_address(port.begin()), end, words.port);
-    if (error != std::errc{} || rest != end) {
+    const std::optional<std::uint16_t> port = read_number(places[1]);
+    if (!port) {
         return std::unexpected(
-            texts_.get(Key{"connect.not_a_port"},
-                       {{.place = "command", .text = "connect"}, {.place = "port", .text = port}}));
+            texts_.get(Key{"connect.not_a_port"}, {
+                                                      {.place = "command", .text = "connect"},
+                                                      {.place = "port", .text = places[1]},
+                                                  }));
     }
+    words.port = *port;
     return words;
 }
 
@@ -226,10 +225,17 @@ Simulation::Result<Simulation::Lines> Simulation::disconnect(const Call& /*call*
         return std::unexpected(
             texts_.get(Key{"net.no_connection"}, {{.place = "command", .text = "disconnect"}}));
     }
-    std::string message = texts_.get(
-        Key{"disconnect.done"}, {{.place = "address", .text = connection_->computer->address}});
+    Lines lines;
+    for (const Task& task : tasks_) {
+        if (needs_connection(task)) {
+            lines.push_back(task_line(Key{"task.stopped_too"}, task));
+        }
+    }
+    std::erase_if(tasks_, needs_connection);
+    lines.push_back(line_of(texts_.get(
+        Key{"disconnect.done"}, {{.place = "address", .text = connection_->computer->address}})));
     connection_.reset();
-    return Lines{line_of(std::move(message))};
+    return lines;
 }
 
 Simulation::Result<Simulation::SlowWork> Simulation::get(const Call& call) {

@@ -1,9 +1,14 @@
 #include "sim/parse.hpp"
 
+#include <charconv>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
+#include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -13,20 +18,24 @@ namespace {
 
 // These signs do something in a Linux shell, but not in this one. In double
 // quotes, they are text.
-constexpr std::string_view unknown_signs = "*?[]{}()<>;&$`'\\!#";
+constexpr std::string_view unknown_signs = "*?[]{}()<>;$`'\\!#";
 
 // The words of a line that has no | outside double quotes.
 std::expected<Words, ParseError> words_of(std::string_view command) {
-    std::expected<std::vector<Words>, ParseError> commands = parse(command);
-    if (!commands) {
-        return std::unexpected(commands.error());
+    std::expected<ParsedLine, ParseError> parsed = parse(command);
+    if (!parsed) {
+        return std::unexpected(parsed.error());
     }
-    return commands->empty() ? Words{} : std::move(commands->front());
+    // There are no words after &.
+    if (parsed->background) {
+        return std::unexpected(ParseError{.kind = ParseError::Kind::not_at_end});
+    }
+    return parsed->commands.empty() ? Words{} : std::move(parsed->commands.front());
 }
 
 } // namespace
 
-std::expected<std::vector<Words>, ParseError> parse(std::string_view line) {
+std::expected<ParsedLine, ParseError> parse(std::string_view line) {
     std::vector<Words> commands{{}};
     // The next text belongs to the last word, for example after a quote.
     bool in_word = false;
@@ -37,6 +46,7 @@ std::expected<std::vector<Words>, ParseError> parse(std::string_view line) {
         }
         commands.back().back() += text;
     };
+    bool background = false;
     while (!line.empty()) {
         const char first = line.front();
         if (unknown_signs.contains(first)) {
@@ -52,6 +62,11 @@ std::expected<std::vector<Words>, ParseError> parse(std::string_view line) {
             }
             commands.emplace_back();
             in_word = false;
+        } else if (first == '&') {
+            if (line.find_first_not_of(' ', 1) != std::string_view::npos) {
+                return std::unexpected(ParseError{.kind = ParseError::Kind::not_at_end});
+            }
+            background = true;
         } else if (first == '"') {
             const std::size_t end = line.find('"', 1);
             if (end == std::string_view::npos) {
@@ -65,9 +80,9 @@ std::expected<std::vector<Words>, ParseError> parse(std::string_view line) {
         line.remove_prefix(used);
     }
     if (!commands.back().empty()) {
-        return commands;
+        return ParsedLine{.commands = std::move(commands), .background = background};
     }
-    if (commands.size() > 1) {
+    if (commands.size() > 1 || background) {
         return std::unexpected(ParseError{.kind = ParseError::Kind::empty_command});
     }
     return {};
@@ -106,8 +121,18 @@ std::expected<LastWord, ParseError> last_word(std::string_view line) {
 
 std::string write_word(std::string_view word) {
     const bool plain = word.find_first_of(unknown_signs) == std::string_view::npos &&
-                       word.find_first_of(" |") == std::string_view::npos;
+                       word.find_first_of(" |&") == std::string_view::npos;
     return plain ? std::string(word) : "\"" + std::string(word) + "\"";
+}
+
+std::optional<std::uint16_t> read_number(std::string_view word) {
+    std::uint16_t number = 0;
+    const char* const end = std::to_address(word.end());
+    const auto [rest, error] = std::from_chars(std::to_address(word.begin()), end, number);
+    if (error != std::errc{} || rest != end) {
+        return std::nullopt;
+    }
+    return number;
 }
 
 } // namespace no_route_home::sim

@@ -18,7 +18,9 @@ TEST_CASE("Tab completes a command, with a space after it") {
 
 TEST_CASE("with more than one command, Tab completes the common part") {
     CHECK(tab("c^") == "c^ [cat, cd, clear, connect]");
-    CHECK(tab("^") == "^ [cat, cd, clear, connect, disconnect, get, grep, help, ls, rm, scan]");
+    CHECK(tab("^") ==
+          "^ [cat, cd, clear, connect, disconnect, first, get, grep, help, ls, rm, scan, "
+          "tasks, wait]");
     CHECK(tab("dance^") == "no name");
     // A command has no folder.
     CHECK(tab("music/l^") == "no name");
@@ -142,4 +144,7 @@ TEST_CASE("Tab does not show a name that the player cannot read") {
 TEST_CASE("Tab does nothing in a line with a sign that the shell does not have") {
     CHECK(tab("ls; cat t^") == "no name");
     CHECK(tab("cat $t^") == "no name");
+    CHECK(tab("ls&^") == "no name");
+    CHECK(tab("ls & c^") == "no name");
+    CHECK(tab("cat to^ &") == "cat todo.txt^ & [todo.txt]");
 }

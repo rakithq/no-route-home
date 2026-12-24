@@ -24,8 +24,13 @@ bool is_warning(const sim::Line& line) {
     return line.front().style == sim::Style::warning;
 }
 
-// These two commands work only during a connection.
-void connect_for(std::string_view command, sim::Simulation& game) {
+// Two of the commands work only during a connection, and one needs two tasks.
+void prepare_for(std::string_view command, sim::Simulation& game) {
+    if (command == "first") {
+        game.run("scan 192.0.2.10 &");
+        game.run("scan 192.0.2.10 &");
+        CHECK(game.read().new_lines.size() == 4);
+    }
     if (command == "get" || command == "disconnect") {
         game.run("connect 192.0.2.10 80");
         game.advance(slow);
@@ -92,7 +97,7 @@ TEST_CASE("the example of each command in the help works at the start of the fir
         const std::string& padded = row.front().text;
         const std::string command = padded.substr(0, padded.find(' '));
         sim::Simulation game(mission::first_mission(), test::real_texts(problems));
-        connect_for(command, game);
+        prepare_for(command, game);
         game.run("help " + command);
         const std::vector<sim::Line> help = game.read().new_lines;
         REQUIRE(help.size() == 5);
