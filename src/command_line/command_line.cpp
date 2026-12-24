@@ -80,6 +80,10 @@ void CommandLine::set_prompt(Line prompt) {
     prompt_ = std::move(prompt);
 }
 
+void CommandLine::set_progress(Line progress) {
+    progress_ = std::move(progress);
+}
+
 void CommandLine::print(Line line) {
     output_.push_back(std::move(line));
 }
@@ -118,6 +122,9 @@ Line CommandLine::input() const {
 void CommandLine::scroll(std::ptrdiff_t rows, Size size) {
     // The input line has one more cell, for the caret.
     std::size_t all_rows = row_count(characters_of(input()) + 1, size.columns);
+    if (!progress_.empty()) {
+        all_rows += row_count(characters_of(progress_), size.columns);
+    }
     for (const Line& line : output_) {
         all_rows += row_count(characters_of(line), size.columns);
     }
@@ -146,6 +153,10 @@ std::vector<Line> CommandLine::view(Size size) const {
         }
     };
     add(newest.rows);
+    if (!progress_.empty()) {
+        Rows progress = wrap(progress_, size.columns);
+        add(progress.rows);
+    }
     for (auto line = output_.rbegin(); line != output_.rend() && view.size() < size.rows; ++line) {
         Rows wrapped = wrap(*line, size.columns);
         add(wrapped.rows);

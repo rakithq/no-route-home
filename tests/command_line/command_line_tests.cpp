@@ -109,6 +109,29 @@ TEST_CASE("the caret has a free cell when the typed text fills its row") {
     CHECK(view(line, 4, 9) == "1[$ ]2[ab]/2[c]/");
 }
 
+TEST_CASE("the progress is between the output and the prompt, and an empty one takes no row") {
+    CommandLine line = with_prompt();
+    line.print({{.text = "old", .style = normal}});
+    line.set_progress({{.text = "10 %", .style = normal}});
+    line.set_prompt({});
+    line.type("ls");
+    CHECK(view(line, 20, 5) == "3[old]/3[10 %]/2[ls]/");
+    // It changes in its place.
+    line.set_progress({{.text = "20 %", .style = normal}});
+    CHECK(view(line, 20, 5) == "3[old]/3[20 %]/2[ls]/");
+    CHECK(view(line, 20, 2) == "3[20 %]/2[ls]/");
+    line.set_progress({});
+    CHECK(view(line, 20, 5) == "3[old]/2[ls]/");
+}
+
+TEST_CASE("scroll counts the rows of the progress") {
+    CommandLine line = with_prompt();
+    line.print({{.text = "old", .style = normal}});
+    line.set_progress({{.text = "10 %..", .style = normal}});
+    line.scroll(9, {.columns = 4, .rows = 2});
+    CHECK(view(line, 4, 2) == "3[old]/3[10 %]/");
+}
+
 TEST_CASE("clear removes the output, and the prompt and the typed text stay") {
     CommandLine line = with_prompt();
     line.print({{.text = "one", .style = normal}});

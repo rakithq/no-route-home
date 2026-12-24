@@ -7,7 +7,9 @@
 #include "screen/screen.hpp"
 #include "test_texts.hpp"
 
+#include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -46,6 +48,14 @@ struct TestScreen {
     void run(std::string_view line) const {
         screen->type(line);
         screen->enter();
+    }
+
+    // Lets this time pass, in frames of 250 ms or less.
+    void pass(std::chrono::nanoseconds time) const {
+        constexpr std::chrono::nanoseconds longest = std::chrono::milliseconds{250};
+        for (; time.count() > 0; time -= longest) {
+            screen->advance(std::min(time, longest));
+        }
     }
 
     [[nodiscard]] std::vector<rkui_element> find_all(std::string_view selector) const {

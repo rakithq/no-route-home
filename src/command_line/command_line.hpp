@@ -33,6 +33,10 @@ class CommandLine {
 
     void set_prompt(Line prompt);
 
+    // Sets a line that changes and is not a part of the output. It is directly above
+    // the prompt. An empty line takes no row.
+    void set_progress(Line progress);
+
     // Adds an output line below the other ones.
     void print(Line line);
 
@@ -56,8 +60,8 @@ class CommandLine {
     // The view does not show the newest row, so it also does not show the caret.
     [[nodiscard]] bool is_scrolled() const noexcept { return scrolled_ > 0; }
 
-    // The rows of a screen with this size: the output, and then the prompt with
-    // the typed text. A long line continues in the next row. The caret is directly
+    // The rows of a screen with this size: the output, the progress, and then the prompt
+    // with the typed text. A long line continues in the next row. The caret is directly
     // after the newest row, and always has a free cell there. The size is not 0.
     [[nodiscard]] std::vector<Line> view(Size size) const;
 
@@ -67,6 +71,7 @@ class CommandLine {
 
     int typed_style_;
     Line prompt_;
+    Line progress_;
     std::string typed_;
     std::vector<Line> output_;
     // The number of newer rows below the view.

@@ -13,8 +13,11 @@ The words of the game. Code, tests and documents use each word only with this me
 | **pipe** | The sign `\|` between two commands. It sends the output of the first one to the second one. |
 | **command line** | The line that the player types and edits. It gives the finished line to the shell. |
 | **task** | The work of a slow command: `scan`, `connect` or `get`. It takes game time, and all tasks share the speed of the laptop. |
+| **step** | 10 milliseconds of game time. All that needs time moves in full steps. |
 | **connection** | An open way from the laptop to one other computer. Only one can be open at a time. |
+| **port** | A number on a computer. The player connects to one port, and the service that waits there opens the way in. |
 | **service** | A program on a computer that waits on a port. It has a name, a version and one way in. |
+| **login** | The name of a user and the password, which the player types to enter a computer as this user. |
 | **weakness** | An error in a service that lets a player in without a password. All weaknesses are invented. |
 | **noisy** | A noisy command can be seen by the people who protect a computer. It starts a trace, or makes a trace faster. |
 | **log** | A file that a computer writes for each new connection. It shows the time, the user and the address. |

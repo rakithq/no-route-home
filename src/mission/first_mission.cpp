@@ -2,6 +2,9 @@
 
 #include "sim/mission.hpp"
 
+#include <chrono>
+#include <vector>
+
 namespace no_route_home::mission {
 
 namespace {
@@ -62,13 +65,85 @@ sim::Computer laptop() {
                     .can_write = {"/home/kite"},
                 },
             },
+        .services = {},
+    };
+}
+
+constexpr const char* readme = "This computer is for practice.\n"
+                               "\n"
+                               "Everybody can read this folder. Port 2210 has a login:\n"
+                               "user robin, password \"paper boat\"\n";
+
+// A computer to try the commands. All services in it are invented.
+sim::Computer practice() {
+    const sim::Folder pub{
+        .name = "pub",
+        .folders = {},
+        .files =
+            {
+                {.name = "readme.txt", .content = readme},
+                {.name = "tide-table.dat", .content = sim::Kilobytes{450}},
+            },
+    };
+    const sim::Folder robin{
+        .name = "robin",
+        .folders = {},
+        .files = {{.name = "ideas.txt", .content = "A map of all bus stops at night\n"}},
+    };
+    const std::vector<sim::Service> services{
+        {.port = 21, .name = "ferry", .version = "2.1", .access = sim::Access::weak},
+        {.port = 80, .name = "leaflet", .version = "1.0", .access = sim::Access::open},
+        {.port = 2210, .name = "bolt", .version = "4.2", .access = sim::Access::login},
+    };
+    return {
+        .name = "practice",
+        .address = "192.0.2.10",
+        .root =
+            {
+                .name = "",
+                .folders =
+                    {
+                        {.name = "home", .folders = {robin}, .files = {}},
+                        {.name = "log", .folders = {}, .files = {}},
+                        pub,
+                    },
+                .files = {},
+            },
+        .users =
+            {
+                {
+                    .name = "guest",
+                    .home = "/pub",
+                    .can_read = {"/pub", "/log"},
+                    .can_write = {},
+                },
+                {
+                    .name = "robin",
+                    .home = "/home/robin",
+                    .can_read = {"/"},
+                    .can_write = {"/home/robin", "/log"},
+                    .password = "paper boat",
+                },
+            },
+        .services = services,
+        .log_folder = "/log",
     };
 }
 
 } // namespace
 
 sim::Mission first_mission() {
-    return {.laptop = laptop()};
+    using namespace std::chrono_literals;
+    // A Thursday.
+    constexpr std::chrono::local_days day{std::chrono::year{2005} / std::chrono::March / 3};
+    constexpr std::chrono::local_seconds start = day + 23h + 40min;
+    constexpr sim::Work work{.scan = 800, .connect = 200};
+    return {
+        .laptop = laptop(),
+        .others = {practice()},
+        .start = start,
+        .work = work,
+    };
 }
 
 } // namespace no_route_home::mission

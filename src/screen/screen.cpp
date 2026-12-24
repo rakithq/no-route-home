@@ -7,6 +7,8 @@
 #include "sim/simulation.hpp"
 #include "sim/texts.hpp"
 
+#include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -29,6 +31,17 @@ constexpr command_line::Size panel{.columns = 66, .rows = 17};
 // The places for the parts of a line in assets/ui/shell.html. The caret has the
 // last one.
 constexpr std::size_t panel_parts = sim::max_parts + 1;
+
+// One frame moves the game forward by this time at most.
+constexpr std::chrono::nanoseconds longest_frame = std::chrono::milliseconds{250};
+
+// The word with this number, from 0, in a text with one space between its words.
+std::string_view word_at(std::string_view text, std::size_t number) {
+    for (; number > 0; --number) {
+        text.remove_prefix(std::min(text.find(' '), text.size() - 1) + 1);
+    }
+    return text.substr(0, text.find(' '));
+}
 
 constexpr int style_number(sim::Style style) noexcept {
     return static_cast<int>(style);
@@ -118,26 +131,46 @@ bool Screen::create_ui() {
 bool Screen::load_document() {
     constexpr std::string_view model_name = "shell";
     constexpr std::string_view list_name = "rows";
-    constexpr std::string_view laptop_name = "name";
-    constexpr std::string_view laptop_address = "address";
-    rkui_binding name{};
-    name.struct_size = sizeof(name);
-    name.type = RKUI_BINDING_STRING;
-    name.data = laptop_name_.c_str();
-    rkui_binding address = name;
-    address.data = laptop_address_.c_str();
     rkui_binding rows{};
     rows.struct_size = sizeof(rows);
     rows.type = RKUI_BINDING_LIST;
     rows.list = {.user_data = this, .count = count_rows, .bind_item = bind_row};
-    rkui_model model = 0;
     const std::string path = assets_folder_ + "ui/shell.html";
-    return rkui_model_create(ui(), model_name.data(), model_name.size(), &model) == RKUI_OK &&
-           rkui_model_bind(ui(), model, laptop_name.data(), laptop_name.size(), &name) == RKUI_OK &&
-           rkui_model_bind(ui(), model, laptop_address.data(), laptop_address.size(), &address) ==
-               RKUI_OK &&
-           rkui_model_bind(ui(), model, list_name.data(), list_name.size(), &rows) == RKUI_OK &&
+    return rkui_model_create(ui(), model_name.data(), model_name.size(), &model_) == RKUI_OK &&
+           bind_text("name", laptop_name_) && bind_text("address", laptop_address_) &&
+           show_clock() &&
+           rkui_model_bind(ui(), model_, list_name.data(), list_name.size(), &rows) == RKUI_OK &&
            rkui_document_load(ui(), path.data(), path.size(), &document_) == RKUI_OK;
+}
+
+bool Screen::bind_text(std::string_view name, const std::string& text) const {
+    rkui_binding binding{};
+    binding.struct_size = sizeof(binding);
+    binding.type = RKUI_BINDING_STRING;
+    binding.data = text.c_str();
+    return rkui_model_bind(ui(), model_, name.data(), name.size(), &binding) == RKUI_OK;
+}
+
+bool Screen::show_clock() {
+    const auto minute = std::chrono::floor<std::chrono::minutes>(now_);
+    if (minute == shown_minute_) {
+        return true;
+    }
+    shown_minute_ = minute;
+    const auto day = std::chrono::floor<std::chrono::local_days::duration>(minute);
+    const std::chrono::year_month_day date{day};
+    const std::string weekdays = texts_.get(sim::Key{"clock.weekdays"});
+    const std::string months = texts_.get(sim::Key{"clock.months"});
+    clock_ = texts_.get(
+        sim::Key{"clock.now"},
+        {
+            {.place = "weekday", .text = word_at(weekdays, std::chrono::weekday{day}.c_encoding())},
+            {.place = "day", .text = std::format("{}", static_cast<unsigned>(date.day()))},
+            {.place = "month", .text = word_at(months, static_cast<unsigned>(date.month()) - 1)},
+            {.place = "year", .text = std::format("{}", static_cast<int>(date.year()))},
+            {.place = "time", .text = std::format("{:%H:%M}", minute)},
+        });
+    return bind_text("clock", clock_);
 }
 
 void Screen::type(std::string_view text) {
@@ -149,6 +182,9 @@ void Screen::erase() {
 }
 
 void Screen::enter() {
+    if (busy_) {
+        return;
+    }
     simulation_.run(command_line_.enter());
     read_simulation();
 }
@@ -157,8 +193,24 @@ void Screen::scroll(std::ptrdiff_t rows) {
     command_line_.scroll(rows, panel);
 }
 
+void Screen::stop() {
+    simulation_.stop();
+    read_simulation();
+}
+
+void Screen::advance(std::chrono::nanoseconds elapsed) {
+    rest_ += std::min(elapsed, longest_frame);
+    const auto full = std::chrono::floor<std::chrono::milliseconds>(rest_);
+    rest_ -= full;
+    simulation_.advance(full);
+    read_simulation();
+}
+
 std::expected<void, std::string> Screen::update(Size size, float delta_time) {
     fill_rows();
+    if (!show_clock()) {
+        return std::unexpected(texts_.get(sim::Key{"error.screen"}));
+    }
     rkui_viewport viewport{};
     viewport.struct_size = sizeof(viewport);
     viewport.width = size.width;
@@ -187,6 +239,9 @@ void Screen::read_simulation() {
         command_line_.print(to_command_line(line));
     }
     command_line_.set_prompt(to_command_line(reading.prompt));
+    command_line_.set_progress(to_command_line(reading.progress));
+    busy_ = !reading.progress.empty();
+    now_ = reading.now;
 }
 
 void Screen::fill_rows() {

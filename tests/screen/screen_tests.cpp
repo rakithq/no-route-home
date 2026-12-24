@@ -5,6 +5,7 @@
 #include "test_screen.hpp"
 #include "test_texts.hpp"
 
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -13,6 +14,7 @@
 #include <string_view>
 #include <vector>
 
+using namespace std::chrono_literals;
 using no_route_home::test::TestScreen;
 
 namespace {
@@ -51,6 +53,94 @@ TEST_CASE("the top bar shows the name and the address of the laptop") {
     CHECK(bar.y == 0.0F);
     CHECK(std::abs(bar.width - 1600.0F) < 1.0F);
     CHECK(bottom_of(bar) < test.box_of(test.find_all("#panel")[0]).y);
+}
+
+TEST_CASE("the top bar shows the date and the time of the game clock") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    REQUIRE(test.update());
+    REQUIRE(test.find_all("#clock").size() == 1);
+    CHECK(test.text_of(test.find_all("#clock")[0]) == "Thu 3 Mar 2005, 23:40");
+    CHECK(test.box_of(test.find_all("#clock")[0]).x >
+          right_of(test.box_of(test.find_all("#address")[0])));
+    test.pass(59s);
+    REQUIRE(test.update());
+    CHECK(test.text_of(test.find_all("#clock")[0]) == "Thu 3 Mar 2005, 23:40");
+    test.pass(1s);
+    REQUIRE(test.update());
+    CHECK(test.text_of(test.find_all("#clock")[0]) == "Thu 3 Mar 2005, 23:41");
+    test.pass(24min);
+    REQUIRE(test.update());
+    CHECK(test.text_of(test.find_all("#clock")[0]) == "Fri 4 Mar 2005, 00:05");
+    CHECK(test.problems.empty());
+}
+
+TEST_CASE(
+    "a slow command shows its progress above the typed text, and Enter waits for the prompt") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    test.run("scan 192.0.2.10");
+    test.pass(4s);
+    test.run("ls");
+    REQUIRE(test.update());
+    std::vector<std::string> rows = test.rows();
+    REQUIRE(rows.size() == 3);
+    CHECK(rows[0] == "kite@laptop:~$ scan 192.0.2.10");
+    CHECK(rows[1] == "[####################....................] 50 %, 4.0 s left");
+    CHECK(rows[2] == "ls ");
+    test.pass(4s);
+    REQUIRE(test.update());
+    // The table has 4 rows.
+    rows = test.rows();
+    REQUIRE(rows.size() == 6);
+    CHECK(rows[5] == "kite@laptop:~$ ls ");
+    test.screen->enter();
+    REQUIRE(test.update());
+    CHECK(test.rows()[6].contains("loot/"));
+}
+
+TEST_CASE("Ctrl+C stops the slow command, and the typed text stays") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    test.run("scan 192.0.2.10");
+    test.screen->type("ls");
+    test.screen->stop();
+    REQUIRE(test.update());
+    const std::vector<std::string> rows = test.rows();
+    REQUIRE(rows.size() == 3);
+    CHECK(rows[1] == "scan: stopped");
+    CHECK(rows[2] == "kite@laptop:~$ ls ");
+}
+
+// For example while the player moves the edge of the window on Windows, or after
+// the sleep mode.
+TEST_CASE("a very long frame moves the game forward by 250 ms") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    test.run("scan 192.0.2.10");
+    for (int count = 0; count < 31; ++count) {
+        test.screen->advance(1h);
+    }
+    REQUIRE(test.update());
+    CHECK(test.rows()[1].ends_with(" 96 %, 0.3 s left"));
+    test.screen->advance(250ms);
+    REQUIRE(test.update());
+    CHECK(test.rows().size() == 6);
+}
+
+TEST_CASE("the parts of a millisecond in the time of the frames are not lost") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    test.run("scan 192.0.2.10");
+    // 8 seconds with 60 frames in each second.
+    for (int count = 0; count < 479; ++count) {
+        test.screen->advance(16'666'667ns);
+    }
+    REQUIRE(test.update());
+    CHECK(test.rows().size() == 3);
+    test.screen->advance(16'666'667ns);
+    REQUIRE(test.update());
+    CHECK(test.rows().size() == 6);
 }
 
 TEST_CASE("the city fills the window, also a high one") {
@@ -107,13 +197,26 @@ TEST_CASE("clear leaves only the prompt on the screen") {
 }
 
 TEST_CASE("each line of the help fits in one row of the panel") {
-    for (const std::string_view command : {"", "help", "ls", "cd", "cat", "grep", "rm", "clear"}) {
+    for (const std::string_view command : {
+             "",
+             "help",
+             "ls",
+             "cd",
+             "cat",
+             "grep",
+             "rm",
+             "scan",
+             "connect",
+             "disconnect",
+             "get",
+             "clear",
+         }) {
         const TestScreen test;
         REQUIRE(test.screen != nullptr);
         test.run("help " + std::string(command));
         REQUIRE(test.update());
         // The typed line, the help and the prompt.
-        CHECK(test.rows().size() == (command.empty() ? 1 + 8 + 1 : 1 + 4 + 1));
+        CHECK(test.rows().size() == (command.empty() ? 1 + 12 + 1 : 1 + 4 + 1));
         CHECK(test.problems.empty());
     }
 }

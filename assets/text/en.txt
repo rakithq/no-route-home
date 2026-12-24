@@ -8,6 +8,11 @@ shell.sign = The shell does not have the sign {sign} yet. Double quotes make it 
 shell.open_quote = The second double quote is missing
 shell.empty_command = A command is missing before or after |
 shell.no_input = {command}: this command cannot be after |, only {reader} can
+shell.no_pipe = {command}: this command cannot be before |
+
+# The end of the row with the progress of a slow command, and its end with Ctrl+C.
+task.progress = {percent} %, {seconds} s left
+task.stopped = {command}: stopped
 
 file.missing = {command}: "{file}" does not exist
 file.not_a_folder = {command}: "{file}" is a file, not a folder
@@ -15,6 +20,30 @@ file.not_a_file = {command}: "{file}" is a folder, not a file
 file.no_text = {command}: "{file}" has no text, only {size} KB of data
 file.no_right_to_delete = {command}: you do not have the right to delete "{file}"
 file.no_right_to_read = {command}: you do not have the right to read "{file}"
+
+net.no_computer = {command}: no computer answers at {address}
+net.no_connection = {command}: no connection is open
+
+# The table of a scan. {user} needs no password there.
+scan.port = PORT
+scan.service = SERVICE
+scan.version = VERSION
+scan.way_in = WAY IN
+scan.open = open to everybody
+scan.login = login necessary
+scan.weak = weak: -u {user} needs no password
+scan.no_ports = {address} has no open port
+
+connect.open_already = {command}: first disconnect from {address}
+connect.not_a_port = {command}: "{port}" is not a port: type a number from 1 to 65535
+connect.no_port = {command}: {address} has no open port {port}
+connect.login_needed = {command}: this port needs a login: -u user -p password
+connect.wrong_login = {command}: the user or the password is wrong
+connect.done = Connected to {address} as {user}
+# The text of a log on the other computer.
+connect.log = {time} login of {user} from {address}
+disconnect.done = Disconnected from {address}
+get.done = Saved as ~/loot/{file} on the laptop
 
 # The help of each command: how to write it, what it does, and what else to know. A
 # row of the screen has 66 characters.
@@ -38,9 +67,26 @@ grep.more = After | it needs no file: it reads the output before the |.
 rm.usage = {command} file
 rm.help = Deletes a file
 rm.more = It deletes one file, not a folder. You cannot get it back.
+scan.usage = {command} address
+scan.help = Shows the ports of a computer, and the way in
+scan.more = It needs some seconds. Ctrl+C stops it.
+connect.usage = {command} address port [-u user] [-p password]
+connect.help = Opens a connection to a port of a computer
+connect.more = You then work on that computer. An open port needs no login.
+disconnect.usage = {command}
+disconnect.help = Closes the connection
+disconnect.more = It needs no time. You are then back on the laptop.
+get.usage = {command} file
+get.help = Copies a file from the connected computer to ~/loot
+get.more = A large file needs more time. Ctrl+C stops the copy.
 clear.usage = {command}
 clear.help = Clears the screen
 clear.more = Your files and your folder stay as they are.
+
+# The date and the time in the top bar. The days start with Sunday.
+clock.now = {weekday} {day} {month} {year}, {time}
+clock.weekdays = Sun Mon Tue Wed Thu Fri Sat
+clock.months = Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec
 
 error.file = The game cannot read this file: {file}
 error.screen = The game cannot make its screen.

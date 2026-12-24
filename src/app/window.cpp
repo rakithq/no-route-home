@@ -14,6 +14,7 @@
 #include <SDL3/SDL_timer.h>
 #include <SDL3/SDL_video.h>
 
+#include <chrono>
 #include <expected>
 #include <string>
 
@@ -34,11 +35,19 @@ void change_full_screen(SDL_Window* window) {
     }
 }
 
+// Ctrl is down, and Alt is not: some keyboards type letters with AltGr, and Windows
+// sends AltGr as Ctrl and Alt.
+bool is_control(SDL_Keymod keys) {
+    return (keys & SDL_KMOD_CTRL) != 0 && (keys & SDL_KMOD_ALT) == 0;
+}
+
 void press_key(const SDL_KeyboardEvent& key, SDL_Window* window, screen::Screen& screen) {
     if (key.key == SDLK_RETURN || key.key == SDLK_KP_ENTER) {
         screen.enter();
     } else if (key.key == SDLK_BACKSPACE) {
         screen.erase();
+    } else if (key.key == SDLK_C && is_control(key.mod)) {
+        screen.stop();
     } else if (key.key == SDLK_F11 && !key.repeat) {
         change_full_screen(window);
     }
@@ -83,10 +92,18 @@ class Loop {
             SDL_CancelGPUCommandBuffer(commands);
             return error;
         }
+        // The time also runs while the window is minimized. It moves before the events,
+        // so that a new command does not get time from before its start.
+        const std::chrono::nanoseconds now{SDL_GetTicksNS()};
+        const std::chrono::nanoseconds elapsed = now - last_;
+        last_ = now;
+        screen_->advance(elapsed);
         // The events come after the wait: a key that the player types during the
         // wait is then in this frame, and not in the next one.
         const bool open = handle_events(window_, *screen_);
-        Result result = target == nullptr ? Result{} : draw_frame(commands, target, width, height);
+        Result result = target == nullptr ? Result{}
+                                          : draw_frame(commands, target,
+                                                       {.width = width, .height = height}, elapsed);
         if (!SDL_SubmitGPUCommandBuffer(commands) && result) {
             result = sdl_error(*texts_, sim::Key{"error.draw"});
         }
@@ -104,14 +121,12 @@ class Loop {
 
   private:
     [[nodiscard]] Result draw_frame(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
-                                    Uint32 width, Uint32 height) {
-        const Uint64 now = SDL_GetTicksNS();
-        const float delta_time =
-            static_cast<float>(now - last_) / static_cast<float>(SDL_NS_PER_SECOND);
-        last_ = now;
+                                    PixelSize size, std::chrono::nanoseconds elapsed) {
+        const std::chrono::duration<float> delta_time = elapsed;
         Result updated = screen_->update(
-            {.width = static_cast<float>(width), .height = static_cast<float>(height)}, delta_time);
-        if (updated && !draw(*screen_, renderer_, commands, target, width, height)) {
+            {.width = static_cast<float>(size.width), .height = static_cast<float>(size.height)},
+            delta_time.count());
+        if (updated && !draw(*screen_, renderer_, commands, target, size.width, size.height)) {
             return sdl_error(*texts_, sim::Key{"error.draw"});
         }
         return updated;
@@ -122,7 +137,8 @@ class Loop {
     rkui_sdl3_gpu_renderer* renderer_;
     screen::Screen* screen_;
     const sim::Texts* texts_;
-    Uint64 last_ = SDL_GetTicksNS();
+    // The time of the last frame, from the start of the program.
+    std::chrono::nanoseconds last_{SDL_GetTicksNS()};
 };
 
 } // namespace
