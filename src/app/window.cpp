@@ -2,6 +2,7 @@
 
 #include "app/frame.hpp"
 #include "app/game_window.hpp"
+#include "command_line/command_line.hpp"
 #include "rakit_ui_sdl3_gpu.h"
 #include "screen/screen.hpp"
 #include "sim/texts.hpp"
@@ -15,6 +16,7 @@
 #include <SDL3/SDL_video.h>
 
 #include <chrono>
+#include <cstddef>
 #include <expected>
 #include <string>
 
@@ -26,6 +28,9 @@ constexpr int start_width = 1600;
 constexpr int start_height = 900;
 constexpr int smallest_width = 1280;
 constexpr int smallest_height = 720;
+
+// One notch of the mouse wheel moves the view by this number of rows.
+constexpr std::ptrdiff_t rows_of_wheel = 3;
 
 void change_full_screen(SDL_Window* window) {
     const bool full_screen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
@@ -42,14 +47,57 @@ bool is_control(SDL_Keymod keys) {
 }
 
 void press_key(const SDL_KeyboardEvent& key, SDL_Window* window, screen::Screen& screen) {
-    if (key.key == SDLK_RETURN || key.key == SDLK_KP_ENTER) {
+    using command_line::Move;
+    switch (key.key) {
+    case SDLK_RETURN:
+    case SDLK_KP_ENTER:
         screen.enter();
-    } else if (key.key == SDLK_BACKSPACE) {
+        break;
+    case SDLK_BACKSPACE:
         screen.erase();
-    } else if (key.key == SDLK_C && is_control(key.mod)) {
-        screen.stop();
-    } else if (key.key == SDLK_F11 && !key.repeat) {
-        change_full_screen(window);
+        break;
+    case SDLK_DELETE:
+        screen.erase_next();
+        break;
+    case SDLK_LEFT:
+        screen.move(Move::left);
+        break;
+    case SDLK_RIGHT:
+        screen.move(Move::right);
+        break;
+    case SDLK_HOME:
+        screen.move(Move::start);
+        break;
+    case SDLK_END:
+        screen.move(Move::end);
+        break;
+    case SDLK_UP:
+        screen.older();
+        break;
+    case SDLK_DOWN:
+        screen.newer();
+        break;
+    case SDLK_TAB:
+        screen.complete();
+        break;
+    case SDLK_PAGEUP:
+        screen.scroll_pages(1);
+        break;
+    case SDLK_PAGEDOWN:
+        screen.scroll_pages(-1);
+        break;
+    case SDLK_C:
+        if (is_control(key.mod)) {
+            screen.stop();
+        }
+        break;
+    case SDLK_F11:
+        if (!key.repeat) {
+            change_full_screen(window);
+        }
+        break;
+    default:
+        break;
     }
 }
 
@@ -66,6 +114,9 @@ bool handle_events(SDL_Window* window, screen::Screen& screen) {
             screen.type(event.text.text);
         } else if (event.type == SDL_EVENT_KEY_DOWN) {
             press_key(event.key, window, screen);
+        } else if (event.type == SDL_EVENT_MOUSE_WHEEL) {
+            // Up is more than 0, also when the system turns the direction around.
+            screen.scroll(std::ptrdiff_t{event.wheel.integer_y} * rows_of_wheel);
         }
     }
     return open;

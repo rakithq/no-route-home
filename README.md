@@ -49,8 +49,20 @@ build/release/game/no-route-home
 ```
 
 Type `help` and press Enter to see all commands. `cat notes.txt | grep door` searches in
-a file. Backspace deletes. F11 changes to the full screen and back. All sizes follow the size of
-the window, down to 1280x720. Close the window to end the game.
+a file. All sizes follow the size of the window, down to 1280x720. Close the window to end
+the game.
+
+| Key | What it does |
+| --- | --- |
+| Left, Right, Home, End | Move the caret in the line |
+| Backspace, Delete | Delete the character before the caret, or the one at the caret |
+| Up, Down | Show the last 200 commands |
+| Tab | Completes a command, a file or a folder. When there is more than one name, a second Tab lists them |
+| Page Up, Page Down, mouse wheel | Show older output and go back. The shell keeps 2,000 lines |
+| Ctrl+C | Stops a slow command |
+| F11 | Changes to the full screen and back |
+
+![The player completes a file name with Tab, changes an old command, and reads older output during a scan](docs/images/command-line.gif)
 
 The practice computer has the address `192.0.2.10`:
 
@@ -62,9 +74,9 @@ disconnect
 ls loot
 ```
 
-These commands need game time, which runs as fast as real time. Ctrl+C stops a slow
-command. [An ADR](docs/adr/0002-fixed-steps-and-whole-numbers.md) tells how the game
-counts the time.
+These commands need game time, which runs as fast as real time.
+[An ADR](docs/adr/0002-fixed-steps-and-whole-numbers.md) tells how the game counts the
+time.
 
 | Option | What it does |
 | --- | --- |

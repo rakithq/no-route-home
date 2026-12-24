@@ -358,7 +358,8 @@ TEST_CASE("clear with one more word gives a warning and clears nothing") {
     CHECK(!game.read().cleared);
 }
 
-TEST_CASE("10,000 random lines do not stop the game, and no line has too many parts") {
+TEST_CASE(
+    "10,000 random lines, also with Tab, do not stop the game, and no line has too many parts") {
     const std::vector<std::string_view> pieces{
         "help ",       "ls ",        "cd ",      "cat ",
         "grep ",       "rm ",        "clear",    "dance ",
@@ -374,6 +375,7 @@ TEST_CASE("10,000 random lines do not stop the game, and no line has too many pa
     Simulation game = start();
     std::size_t most_parts = 0;
     std::size_t answers = 0;
+    std::size_t completed = 0;
     for (int count = 0; count < 10'000; ++count) {
         // A new game after each 100 lines, because rm deletes the files.
         if (count % 100 == 0) {
@@ -384,6 +386,10 @@ TEST_CASE("10,000 random lines do not stop the game, and no line has too many pa
         for (std::size_t left = random() % 6; left > 0; --left) {
             line += pieces[random() % pieces.size()];
         }
+        const std::size_t caret = random() % (line.size() + 1);
+        const Completion completion = game.complete(line, caret);
+        CHECK(completion.start <= caret);
+        completed += completion.names.empty() ? 0U : 1U;
         game.run(line);
         const Reading reading = game.read();
         for (const Line& output : reading.new_lines) {
@@ -394,8 +400,9 @@ TEST_CASE("10,000 random lines do not stop the game, and no line has too many pa
         }
     }
     CHECK(most_parts <= max_parts);
-    // Some of the lines are correct commands.
+    // Some of the lines are correct commands, and Tab finds a name in some of them.
     CHECK(answers > 200);
+    CHECK(completed > 200);
     game.run("cd");
     CHECK(show(game.read().prompt) == "p[ann@box:~$ ]");
 }

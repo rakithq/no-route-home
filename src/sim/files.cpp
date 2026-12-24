@@ -24,7 +24,7 @@ std::string absolute(const User& user, std::string_view from, std::string_view p
 }
 
 // The path of the last folder, when each folder is in the one before it.
-std::string path_of(const std::vector<Folder*>& folders) {
+std::string path_of(const std::vector<const Folder*>& folders) {
     std::string path;
     for (const Folder* const folder : folders | std::views::drop(1)) {
         path += "/" + folder->name;
@@ -49,12 +49,12 @@ bool can_pass(const User& user, const std::string& folder) {
 
 } // namespace
 
-std::expected<Place, PathError> find_place(Folder& root, const User& user, std::string_view from,
-                                           std::string_view path) {
+std::expected<Place, PathError> find_place(const Folder& root, const User& user,
+                                           std::string_view from, std::string_view path) {
     if (path.empty()) {
         return std::unexpected(PathError::missing);
     }
-    std::vector<Folder*> folders{&root};
+    std::vector<const Folder*> folders{&root};
     const File* file = nullptr;
     const auto can_read = [&] { return has_right(user.can_read, path_of(folders)); };
     const auto fail = [&](PathError error) {
@@ -76,7 +76,7 @@ std::expected<Place, PathError> find_place(Folder& root, const User& user, std::
             }
             continue;
         }
-        Folder& folder = *folders.back();
+        const Folder& folder = *folders.back();
         if (const auto inner = std::ranges::find(folder.folders, name, &Folder::name);
             inner != folder.folders.end()) {
             folders.push_back(&*inner);
@@ -95,6 +95,19 @@ std::expected<Place, PathError> find_place(Folder& root, const User& user, std::
         return std::unexpected(PathError::no_right_to_read);
     }
     return Place{.folder = folders.back(), .folder_path = path_of(folders), .file = file};
+}
+
+std::vector<std::string> names_in(const Folder& folder) {
+    std::vector<std::string> names;
+    names.reserve(folder.files.size() + folder.folders.size());
+    for (const File& file : folder.files) {
+        names.push_back(file.name);
+    }
+    for (const Folder& inner : folder.folders) {
+        names.push_back(inner.name + "/");
+    }
+    std::ranges::sort(names);
+    return names;
 }
 
 Folder& make_folder(Folder& root, std::string_view path) {

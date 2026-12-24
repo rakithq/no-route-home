@@ -12,6 +12,8 @@ The words of the game. Code, tests and documents use each word only with this me
 | **command** | One word of the shell that does something, for example `ls`, with the values after it. |
 | **pipe** | The sign `\|` between two commands. It sends the output of the first one to the second one. |
 | **command line** | The line that the player types and edits. It gives the finished line to the shell. |
+| **caret** | The place in the command line where the next typed character goes. |
+| **old command** | A line that the player entered before. The command line keeps the last 200. |
 | **task** | The work of a slow command: `scan`, `connect` or `get`. It takes game time, and all tasks share the speed of the laptop. |
 | **step** | 10 milliseconds of game time. All that needs time moves in full steps. |
 | **connection** | An open way from the laptop to one other computer. Only one can be open at a time. |

@@ -13,7 +13,7 @@ function(no_route_home_add_test name)
 endfunction()
 
 no_route_home_add_test(no_route_home_sim_tests
-    SOURCES sim/clock_tests.cpp sim/connection_tests.cpp sim/simulation_tests.cpp sim/texts_tests.cpp sim/version_tests.cpp
+    SOURCES sim/clock_tests.cpp sim/complete_tests.cpp sim/connection_tests.cpp sim/simulation_tests.cpp sim/texts_tests.cpp sim/version_tests.cpp
     LIBRARIES no_route_home_sim)
 target_compile_definitions(no_route_home_sim_tests PRIVATE
     "EXPECTED_VERSION=\"${PROJECT_VERSION}\"")

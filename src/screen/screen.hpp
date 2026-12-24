@@ -57,14 +57,25 @@ class Screen {
     void type(std::string_view text);
     // The player pressed Backspace.
     void erase();
-    // The player pressed Enter. This has no effect while a slow command runs, and the
-    // typed text stays.
+    // The player pressed Delete.
+    void erase_next();
+    // The player pressed an arrow key to the left or right, Home or End.
+    void move(command_line::Move move);
+    // The player pressed Up or Down: shows an old command.
+    void older();
+    void newer();
+    // The player pressed Tab: completes the word before the caret. A second Tab lists the
+    // possible names.
+    void complete();
+    // The player pressed Enter. While a slow command runs, this only shows the newest row,
+    // and the typed text stays.
     void enter();
     // The player pressed Ctrl+C: stops the slow command.
     void stop();
-    // Moves the view of the shell by this number of rows: to older ones, or to newer
-    // ones when it is less than 0.
+    // Moves the view of the shell by this number of rows or pages: to older ones, or to
+    // newer ones when it is less than 0.
     void scroll(std::ptrdiff_t rows);
+    void scroll_pages(std::ptrdiff_t pages);
 
     // Moves the game forward by the time of one frame, at most by 250 ms. A longer time
     // is not the time of a frame: the computer was in sleep mode, or the system gave the

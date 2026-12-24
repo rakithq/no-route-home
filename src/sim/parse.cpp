@@ -2,7 +2,9 @@
 
 #include <cstddef>
 #include <expected>
+#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace no_route_home::sim {
@@ -12,6 +14,15 @@ namespace {
 // These signs do something in a Linux shell, but not in this one. In double
 // quotes, they are text.
 constexpr std::string_view unknown_signs = "*?[]{}()<>;&$`'\\!#";
+
+// The words of a line that has no | outside double quotes.
+std::expected<Words, ParseError> words_of(std::string_view command) {
+    std::expected<std::vector<Words>, ParseError> commands = parse(command);
+    if (!commands) {
+        return std::unexpected(commands.error());
+    }
+    return commands->empty() ? Words{} : std::move(commands->front());
+}
 
 } // namespace
 
@@ -60,6 +71,43 @@ std::expected<std::vector<Words>, ParseError> parse(std::string_view line) {
         return std::unexpected(ParseError{.kind = ParseError::Kind::empty_command});
     }
     return {};
+}
+
+std::expected<LastWord, ParseError> last_word(std::string_view line) {
+    std::size_t command = 0;
+    std::size_t start = 0;
+    bool in_quotes = false;
+    for (std::size_t place = 0; place < line.size(); ++place) {
+        const char sign = line[place];
+        if (sign == '"') {
+            in_quotes = !in_quotes;
+        } else if (!in_quotes && (sign == ' ' || sign == '|')) {
+            start = place + 1;
+            command = sign == '|' ? start : command;
+        }
+    }
+    std::expected<Words, ParseError> before = words_of(line.substr(command, start - command));
+    if (!before) {
+        return std::unexpected(before.error());
+    }
+    const std::expected<Words, ParseError> word =
+        words_of(std::string(line.substr(start)) + (in_quotes ? "\"" : ""));
+    if (!word) {
+        return std::unexpected(word.error());
+    }
+    return LastWord{
+        .before = std::move(*before),
+        .after_pipe = command > 0,
+        .start = start,
+        .text = word->empty() ? "" : word->front(),
+        .in_quotes = in_quotes,
+    };
+}
+
+std::string write_word(std::string_view word) {
+    const bool plain = word.find_first_of(unknown_signs) == std::string_view::npos &&
+                       word.find_first_of(" |") == std::string_view::npos;
+    return plain ? std::string(word) : "\"" + std::string(word) + "\"";
 }
 
 } // namespace no_route_home::sim

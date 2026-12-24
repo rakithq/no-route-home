@@ -35,4 +35,4 @@ body { margin: 0; background-color: #0b131d; color: #f3e9dc; font-family: "Barlo
 .normal { color: #dccfd2; }
 .dim { color: #927f8b; }
 .warning { color: #ffb566; }
-.caret { background-color: #ffffff; }
+.caret { background-color: #ffffff; color: #130e16; font-weight: 600; }

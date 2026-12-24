@@ -8,6 +8,7 @@
 #include "sim/texts.hpp"
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <functional>
@@ -34,6 +35,18 @@ struct Reading {
     std::chrono::local_seconds now;
 };
 
+// What Tab can put in a line.
+struct Completion {
+    // The possible names for the word before the caret, in the order of the alphabet.
+    // The name of a folder ends with a slash.
+    std::vector<std::string> names;
+    // The word starts at this byte of the line and ends at the caret.
+    std::size_t start = 0;
+    // What comes in its place: as much as all names have in common. After the full name
+    // of a command or of a file, there is a space.
+    std::string text;
+};
+
 // A running game. It never reads a clock, a file or the system: all that it
 // needs comes in through these functions.
 class Simulation {
@@ -56,6 +69,10 @@ class Simulation {
     void advance(std::chrono::milliseconds time);
 
     [[nodiscard]] Reading read();
+
+    // Completes the word that ends at the caret. `caret` is a number of bytes of the
+    // line. With no possible name, all in the result is empty.
+    [[nodiscard]] Completion complete(std::string_view line, std::size_t caret) const;
 
   private:
     using Lines = std::vector<Line>;
@@ -107,6 +124,13 @@ class Simulation {
     [[nodiscard]] Result<const Command*> find_command(std::string_view name) const;
     [[nodiscard]] Result<Call> read_command(Words words, bool after_pipe) const;
 
+    // The names of the commands that can be there.
+    static std::vector<std::string> command_names(bool after_pipe);
+    // All names that can be in the place of the word. `folder` is the part of the word up
+    // to its last slash.
+    [[nodiscard]] std::vector<std::string> possible_names(const LastWord& word,
+                                                          std::string_view folder) const;
+
     // The commands. `input` is the output of the command before.
     Result<Lines> help(const Call& call, const Lines& input);
     Result<Lines> ls(const Call& call, const Lines& input);
@@ -149,10 +173,10 @@ class Simulation {
     // Null when no computer has the address.
     [[nodiscard]] Computer* find_computer(std::string_view address);
 
-    Result<Place> find(const Call& call, std::string_view path);
-    Result<Place> find_folder(const Call& call, std::string_view path);
-    Result<Place> find_file(const Call& call, std::string_view path);
-    Result<Lines> read_file(const Call& call, std::string_view path);
+    [[nodiscard]] Result<Place> find(const Call& call, std::string_view path) const;
+    [[nodiscard]] Result<Place> find_folder(const Call& call, std::string_view path) const;
+    [[nodiscard]] Result<Place> find_file(const Call& call, std::string_view path) const;
+    [[nodiscard]] Result<Lines> read_file(const Call& call, std::string_view path) const;
     [[nodiscard]] std::string usage_of(const Command& command) const;
     [[nodiscard]] std::string missing_word(const Command& command) const;
     [[nodiscard]] std::string extra_word(const Command& command, std::string_view word) const;
@@ -160,8 +184,10 @@ class Simulation {
 
     // Where the file commands work: on the connected computer, or on the laptop.
     [[nodiscard]] Computer& computer() noexcept;
+    [[nodiscard]] const Computer& computer() const noexcept;
     [[nodiscard]] const User& user() const noexcept;
     [[nodiscard]] std::string& folder() noexcept;
+    [[nodiscard]] const std::string& folder() const noexcept;
     [[nodiscard]] Line prompt() const;
     [[nodiscard]] Line progress() const;
     [[nodiscard]] std::chrono::local_seconds now() const;
