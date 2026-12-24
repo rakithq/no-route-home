@@ -4,8 +4,11 @@
 #include "sim/simulation.hpp"
 #include "test_texts.hpp"
 
+#include <algorithm>
+#include <array>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using namespace no_route_home;
@@ -20,6 +23,16 @@ TEST_CASE("the first mission starts on the laptop, and ls shows its files") {
     REQUIRE(reading.new_lines.size() == 2);
     CHECK(reading.new_lines[1].front().text == "loot/   music/   notes.txt");
     CHECK(problems.empty());
+}
+
+// RFC 5737 reserves these ranges for documentation, so no real computer has one
+// of these addresses.
+TEST_CASE("the address of the laptop is never the address of a real computer") {
+    constexpr std::array<std::string_view, 3> reserved{"192.0.2.", "198.51.100.", "203.0.113."};
+    const std::string address = mission::first_mission().laptop.address;
+    CHECK(std::ranges::any_of(reserved, [&address](std::string_view range) {
+        return address.starts_with(range) && address.size() > range.size();
+    }));
 }
 
 TEST_CASE("the example of each command in the help works at the start of the first mission") {

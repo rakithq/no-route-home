@@ -53,6 +53,7 @@ Mission small_mission() {
         .laptop =
             {
                 .name = "box",
+                .address = "192.0.2.1",
                 .root =
                     {
                         .name = "",

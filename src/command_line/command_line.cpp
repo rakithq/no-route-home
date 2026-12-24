@@ -30,6 +30,19 @@ std::size_t size_of(std::string_view text, std::size_t characters) {
     return size;
 }
 
+std::size_t characters_of(std::string_view text) {
+    return static_cast<std::size_t>(
+        std::ranges::count_if(text, [](char byte) { return !is_next_byte(byte); }));
+}
+
+std::size_t characters_of(const Line& line) {
+    std::size_t count = 0;
+    for (const Part& part : line) {
+        count += characters_of(part.text);
+    }
+    return count;
+}
+
 struct Rows {
     std::vector<Line> rows;
     // The number of free cells in the last row.
@@ -48,12 +61,17 @@ Rows wrap(const Line& line, std::size_t columns) {
             }
             const std::string_view piece = rest.substr(0, size_of(rest, result.free_cells));
             result.rows.back().push_back({.text = std::string(piece), .style = part.style});
-            result.free_cells -= static_cast<std::size_t>(
-                std::ranges::count_if(piece, [](char byte) { return !is_next_byte(byte); }));
+            result.free_cells -= characters_of(piece);
             rest.remove_prefix(piece.size());
         }
     }
     return result;
+}
+
+// The number of rows that wrap() makes for this number of characters, without the
+// work to make them.
+std::size_t row_count(std::size_t characters, std::size_t columns) {
+    return (std::max<std::size_t>(characters, 1) + columns - 1) / columns;
 }
 
 } // namespace
@@ -68,13 +86,16 @@ void CommandLine::print(Line line) {
 
 void CommandLine::clear() noexcept {
     output_.clear();
+    scrolled_ = 0;
 }
 
 void CommandLine::type(std::string_view text) {
     typed_ += text;
+    scrolled_ = 0;
 }
 
 void CommandLine::erase() {
+    scrolled_ = 0;
     while (!typed_.empty() && is_next_byte(typed_.back())) {
         typed_.pop_back();
     }
@@ -84,21 +105,43 @@ void CommandLine::erase() {
 }
 
 std::string CommandLine::enter() {
+    scrolled_ = 0;
     return std::exchange(typed_, {});
 }
 
+Line CommandLine::input() const {
+    Line line = prompt_;
+    line.push_back({.text = typed_, .style = typed_style_});
+    return line;
+}
+
+void CommandLine::scroll(std::ptrdiff_t rows, Size size) {
+    // The input line has one more cell, for the caret.
+    std::size_t all_rows = row_count(characters_of(input()) + 1, size.columns);
+    for (const Line& line : output_) {
+        all_rows += row_count(characters_of(line), size.columns);
+    }
+    const std::size_t most = all_rows > size.rows ? all_rows - size.rows : 0;
+    scrolled_ = static_cast<std::size_t>(std::clamp<std::ptrdiff_t>(
+        static_cast<std::ptrdiff_t>(scrolled_) + rows, 0, static_cast<std::ptrdiff_t>(most)));
+}
+
 std::vector<Line> CommandLine::view(Size size) const {
-    Line input = prompt_;
-    input.push_back({.text = typed_, .style = typed_style_});
-    Rows newest = wrap(input, size.columns);
+    Rows newest = wrap(input(), size.columns);
     if (newest.free_cells == 0) {
         newest.rows.emplace_back();
     }
-    // The rows from the bottom to the top, and only as many as the screen has.
+    // The rows from the bottom to the top, without the ones below the view, and
+    // only as many as the screen has.
     std::vector<Line> view;
-    const auto add = [&view, size](std::vector<Line>& wrapped) {
+    std::size_t below = scrolled_;
+    const auto add = [&view, &below, size](std::vector<Line>& wrapped) {
         while (!wrapped.empty() && view.size() < size.rows) {
-            view.push_back(std::move(wrapped.back()));
+            if (below > 0) {
+                --below;
+            } else {
+                view.push_back(std::move(wrapped.back()));
+            }
             wrapped.pop_back();
         }
     };

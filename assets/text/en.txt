@@ -47,4 +47,4 @@ error.screen = The game cannot make its screen.
 error.window = The game cannot open a window: {cause}
 error.graphics = The game cannot start the graphics card. It needs a driver for Vulkan. {cause}
 error.draw = The game cannot draw: {cause}
-error.save = The game cannot save the picture: {cause}
+error.save = The game cannot save the file: {cause}

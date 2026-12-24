@@ -1,6 +1,7 @@
-// What the window and the screenshot have in common.
+// What the window, the screenshot and the measurement have in common.
 #pragma once
 
+#include "app/sdl_handles.hpp"
 #include "rakit_ui_sdl3_gpu.h"
 #include "screen/screen.hpp"
 #include "sim/texts.hpp"
@@ -41,5 +42,18 @@ void write_problem(std::string_view problem);
 [[nodiscard]] bool draw(const screen::Screen& screen, rkui_sdl3_gpu_renderer* renderer,
                         SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target, Uint32 width,
                         Uint32 height);
+
+struct PixelSize {
+    Uint32 width;
+    Uint32 height;
+};
+
+// A picture that draw() can use as its target. It is null after an error.
+[[nodiscard]] GpuTexture make_picture(SDL_GPUDevice* gpu, SDL_GPUTextureFormat format,
+                                      PixelSize size);
+
+// Sends the commands, and waits until the graphics card did them. When it gives
+// false, SDL_GetError has the cause.
+[[nodiscard]] bool finish(SDL_GPUDevice* gpu, SDL_GPUCommandBuffer* commands);
 
 } // namespace no_route_home::app

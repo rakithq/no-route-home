@@ -28,26 +28,14 @@ constexpr SDL_GPUTextureFormat format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
 // The texture of the picture and the memory to read it back.
 class Picture {
   public:
-    explicit Picture(SDL_GPUDevice* gpu) : gpu_(gpu) {
-        SDL_GPUTextureCreateInfo texture{};
-        texture.type = SDL_GPU_TEXTURETYPE_2D;
-        texture.format = format;
-        // NOLINTNEXTLINE(bugprone-signed-bitwise): the macro is from SDL3.
-        texture.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
-        texture.width = width;
-        texture.height = height;
-        texture.layer_count_or_depth = 1;
-        texture.num_levels = 1;
-        texture_ = SDL_CreateGPUTexture(gpu, &texture);
+    explicit Picture(SDL_GPUDevice* gpu)
+        : gpu_(gpu), texture_(make_picture(gpu, format, {.width = width, .height = height})) {
         SDL_GPUTransferBufferCreateInfo memory{};
         memory.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
         memory.size = width * height * bytes_per_pixel;
         memory_ = SDL_CreateGPUTransferBuffer(gpu, &memory);
     }
-    ~Picture() {
-        SDL_ReleaseGPUTransferBuffer(gpu_, memory_);
-        SDL_ReleaseGPUTexture(gpu_, texture_);
-    }
+    ~Picture() { SDL_ReleaseGPUTransferBuffer(gpu_, memory_); }
     Picture(const Picture&) = delete;
     Picture& operator=(const Picture&) = delete;
     Picture(Picture&&) = delete;
@@ -62,12 +50,12 @@ class Picture {
         if (commands == nullptr) {
             return false;
         }
-        if (!draw(screen, renderer, commands, texture_, width, height)) {
+        if (!draw(screen, renderer, commands, texture_.get(), width, height)) {
             SDL_CancelGPUCommandBuffer(commands);
             return false;
         }
         SDL_GPUTextureRegion from{};
-        from.texture = texture_;
+        from.texture = texture_.get();
         from.w = width;
         from.h = height;
         from.d = 1;
@@ -76,13 +64,7 @@ class Picture {
         SDL_GPUCopyPass* const pass = SDL_BeginGPUCopyPass(commands);
         SDL_DownloadFromGPUTexture(pass, &from, &to);
         SDL_EndGPUCopyPass(pass);
-        SDL_GPUFence* const fence = SDL_SubmitGPUCommandBufferAndAcquireFence(commands);
-        if (fence == nullptr) {
-            return false;
-        }
-        const bool done = SDL_WaitForGPUFences(gpu_, true, &fence, 1);
-        SDL_ReleaseGPUFence(gpu_, fence);
-        return done;
+        return finish(gpu_, commands);
     }
 
     [[nodiscard]] bool save(const std::string& file) const {
@@ -99,7 +81,7 @@ class Picture {
 
   private:
     SDL_GPUDevice* gpu_;
-    SDL_GPUTexture* texture_ = nullptr;
+    GpuTexture texture_;
     SDL_GPUTransferBuffer* memory_ = nullptr;
 };
 

@@ -254,7 +254,7 @@ Each computer has its own trace with a start delay and a length. A trace moves o
 - The end screens are panels in front of the shell. The Enter key starts the mission again, but only one second after the panel opens, so that a player who types does not close it by accident.
   - **Found:** what started the trace (the time or a noisy command), how many noisy commands made it faster, and the last goal that was not done.
   - **Complete:** the time that the player used, and if a trace started or not.
-- Colors: background `#130e16`, text `#f3e9dc`, output `#dccfd2`, dim `#927f8b`, prompt `#8fd6cf`, warning `#ffb566`, typed command white, trace `#ff5a3c`, route `#96eee4`, accent `#ff9a3c`.
+- Colors: background `#130e16`, text `#f3e9dc`, output `#dccfd2`, dim `#927f8b`, prompt `#8fd6cf`, warning `#ffb566`, address in the top bar `#e9b98a`, typed command white, trace `#ff5a3c`, route `#96eee4`, accent `#ff9a3c`.
 - Fonts: IBM Plex Mono (Regular, SemiBold) for the shell, Barlow (Medium) for text, and Barlow Condensed (Medium, SemiBold) for titles and labels. The five font files go into the repository without a change, each family with its license text (SIL Open Font License 1.1). A license file lists them.
 - The UI gets only the output lines that are visible, never the full list. A long list is a known slow case of Rakit UI ([benchmarks](https://github.com/rakithq/rakit-ui/blob/develop/docs/benchmarks.md)).
 - The command line part holds the text and the caret. The text field of the UI library is not used, because it has no up and down keys.

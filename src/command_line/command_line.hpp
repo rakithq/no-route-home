@@ -48,17 +48,29 @@ class CommandLine {
     // Gives the typed text, and starts a new empty line.
     [[nodiscard]] std::string enter();
 
-    // The newest rows of a screen with this size: the output, and then the prompt
-    // with the typed text. A long line continues in the next row. The caret is
-    // directly after the last row, and always has a free cell there. The size
-    // is not 0.
+    // Moves the view of a screen with this size: to older rows, or to newer ones
+    // when `rows` is less than 0. It stops at the oldest and at the newest row. A
+    // typed text moves the view back to the newest row.
+    void scroll(std::ptrdiff_t rows, Size size);
+
+    // The view does not show the newest row, so it also does not show the caret.
+    [[nodiscard]] bool is_scrolled() const noexcept { return scrolled_ > 0; }
+
+    // The rows of a screen with this size: the output, and then the prompt with
+    // the typed text. A long line continues in the next row. The caret is directly
+    // after the newest row, and always has a free cell there. The size is not 0.
     [[nodiscard]] std::vector<Line> view(Size size) const;
 
   private:
+    // The prompt and the typed text.
+    [[nodiscard]] Line input() const;
+
     int typed_style_;
     Line prompt_;
     std::string typed_;
     std::vector<Line> output_;
+    // The number of newer rows below the view.
+    std::size_t scrolled_ = 0;
 };
 
 } // namespace no_route_home::command_line

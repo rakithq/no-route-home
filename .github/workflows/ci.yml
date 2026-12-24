@@ -121,7 +121,7 @@ jobs:
 
       - name: Run the game
         if: matrix.run-game
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: |
           mkdir -p pictures
           xvfb-run -a -s "-screen 0 1600x900x24" \

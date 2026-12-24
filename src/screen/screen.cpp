@@ -23,9 +23,8 @@ namespace no_route_home::screen {
 namespace {
 
 // The size of the shell panel in assets/ui/shell.css. It is the same for each
-// size of the window, because all sizes follow the height of the window.
-constexpr std::size_t panel_columns = 66;
-constexpr std::size_t panel_rows = 17;
+// size of the window, because all sizes in the panel follow the window.
+constexpr command_line::Size panel{.columns = 66, .rows = 17};
 
 // The places for the parts of a line in assets/ui/shell.html. The caret has the
 // last one.
@@ -78,8 +77,7 @@ std::expected<std::unique_ptr<Screen>, std::string> Screen::create(ScreenOptions
     const bool loaded = screen->create_ui() && screen->load_document();
     // The UI also starts without a font, but then the game does not look right.
     if (!screen->missing_file_.empty()) {
-        return std::unexpected(screen->texts_.get(
-            sim::Key{"error.file"}, {{.place = "file", .text = screen->missing_file_}}));
+        return screen->missing_file_error();
     }
     if (!loaded) {
         return std::unexpected(screen->texts_.get(sim::Key{"error.screen"}));
@@ -90,6 +88,7 @@ std::expected<std::unique_ptr<Screen>, std::string> Screen::create(ScreenOptions
 Screen::Screen(ScreenOptions options)
     : assets_folder_(std::move(options.assets_folder)), textures_(options.textures),
       texts_(options.texts), report_(std::move(options.report)),
+      laptop_name_(options.mission.laptop.name), laptop_address_(options.mission.laptop.address),
       simulation_(std::move(options.mission), std::move(options.texts)),
       command_line_(style_number(sim::Style::command)) {
     read_simulation();
@@ -119,6 +118,14 @@ bool Screen::create_ui() {
 bool Screen::load_document() {
     constexpr std::string_view model_name = "shell";
     constexpr std::string_view list_name = "rows";
+    constexpr std::string_view laptop_name = "name";
+    constexpr std::string_view laptop_address = "address";
+    rkui_binding name{};
+    name.struct_size = sizeof(name);
+    name.type = RKUI_BINDING_STRING;
+    name.data = laptop_name_.c_str();
+    rkui_binding address = name;
+    address.data = laptop_address_.c_str();
     rkui_binding rows{};
     rows.struct_size = sizeof(rows);
     rows.type = RKUI_BINDING_LIST;
@@ -126,6 +133,9 @@ bool Screen::load_document() {
     rkui_model model = 0;
     const std::string path = assets_folder_ + "ui/shell.html";
     return rkui_model_create(ui(), model_name.data(), model_name.size(), &model) == RKUI_OK &&
+           rkui_model_bind(ui(), model, laptop_name.data(), laptop_name.size(), &name) == RKUI_OK &&
+           rkui_model_bind(ui(), model, laptop_address.data(), laptop_address.size(), &address) ==
+               RKUI_OK &&
            rkui_model_bind(ui(), model, list_name.data(), list_name.size(), &rows) == RKUI_OK &&
            rkui_document_load(ui(), path.data(), path.size(), &document_) == RKUI_OK;
 }
@@ -143,6 +153,10 @@ void Screen::enter() {
     read_simulation();
 }
 
+void Screen::scroll(std::ptrdiff_t rows) {
+    command_line_.scroll(rows, panel);
+}
+
 std::expected<void, std::string> Screen::update(Size size, float delta_time) {
     fill_rows();
     rkui_viewport viewport{};
@@ -152,7 +166,16 @@ std::expected<void, std::string> Screen::update(Size size, float delta_time) {
     if (rkui_set_viewport(ui(), &viewport) != RKUI_OK || rkui_update(ui(), delta_time) != RKUI_OK) {
         return std::unexpected(texts_.get(sim::Key{"error.screen"}));
     }
+    // The UI loads the pictures only here, and not with the document.
+    if (!missing_file_.empty()) {
+        return missing_file_error();
+    }
     return {};
+}
+
+std::unexpected<std::string> Screen::missing_file_error() const {
+    return std::unexpected(
+        texts_.get(sim::Key{"error.file"}, {{.place = "file", .text = missing_file_}}));
 }
 
 void Screen::read_simulation() {
@@ -167,8 +190,7 @@ void Screen::read_simulation() {
 }
 
 void Screen::fill_rows() {
-    std::vector<command_line::Line> lines =
-        command_line_.view({.columns = panel_columns, .rows = panel_rows});
+    std::vector<command_line::Line> lines = command_line_.view(panel);
     rows_.clear();
     for (command_line::Line& line : lines) {
         Row& row = rows_.emplace_back();
@@ -176,8 +198,10 @@ void Screen::fill_rows() {
             row.push_back({.text = std::move(part.text), .style = class_of(part.style)});
         }
     }
-    // The caret is a cell with a background, after the prompt and the typed text.
-    rows_.back().push_back({.text = " ", .style = "caret"});
+    if (!command_line_.is_scrolled()) {
+        // The caret is a cell with a background, after the prompt and the typed text.
+        rows_.back().push_back({.text = " ", .style = "caret"});
+    }
 }
 
 rkui_result Screen::load_file(void* user_data, const char* path, std::size_t path_length,

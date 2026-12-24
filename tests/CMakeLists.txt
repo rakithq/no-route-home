@@ -40,8 +40,8 @@ if(NO_ROUTE_HOME_BUILD_APP)
         "NO_ROUTE_HOME_TEST_FILES=\"${CMAKE_CURRENT_BINARY_DIR}/files\"")
 
     no_route_home_add_test(no_route_home_options_tests
-        SOURCES app/options_tests.cpp
-        LIBRARIES no_route_home_options)
+        SOURCES app/measurement_tests.cpp app/options_tests.cpp
+        LIBRARIES no_route_home_options no_route_home_mission)
 
     string(REPLACE "." "\\." version_pattern "${PROJECT_VERSION}")
     add_test(NAME the_program_writes_its_version COMMAND no_route_home --version)
@@ -53,6 +53,12 @@ if(NO_ROUTE_HOME_BUILD_APP)
             "-DPROGRAM=$<TARGET_FILE_NAME:no_route_home>"
             "-DWORK_FOLDER=${CMAKE_CURRENT_BINARY_DIR}/files/missing-text-file"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/app/missing_text_file.cmake")
+endif()
+
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_FOUND)
+    add_test(NAME the_script_draws_the_picture_of_the_city
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/scripts/draw-city.py" --check)
 endif()
 
 # The scripts need a POSIX shell.

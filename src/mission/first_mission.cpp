@@ -46,6 +46,7 @@ sim::Computer laptop() {
     };
     return {
         .name = "laptop",
+        .address = "198.51.100.7",
         .root =
             {
                 .name = "",
