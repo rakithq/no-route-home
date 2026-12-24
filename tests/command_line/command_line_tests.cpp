@@ -108,3 +108,13 @@ TEST_CASE("the caret has a free cell when the typed text fills its row") {
     line.type("c");
     CHECK(view(line, 4, 9) == "1[$ ]2[ab]/2[c]/");
 }
+
+TEST_CASE("clear removes the output, and the prompt and the typed text stay") {
+    CommandLine line = with_prompt();
+    line.print({{.text = "one", .style = normal}});
+    line.type("l");
+    line.clear();
+    CHECK(view(line, 20, 5) == "1[$ ]2[l]/");
+    line.print({{.text = "two", .style = normal}});
+    CHECK(view(line, 20, 5) == "3[two]/1[$ ]2[l]/");
+}

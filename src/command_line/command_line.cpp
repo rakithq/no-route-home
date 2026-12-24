@@ -66,6 +66,10 @@ void CommandLine::print(Line line) {
     output_.push_back(std::move(line));
 }
 
+void CommandLine::clear() noexcept {
+    output_.clear();
+}
+
 void CommandLine::type(std::string_view text) {
     typed_ += text;
 }

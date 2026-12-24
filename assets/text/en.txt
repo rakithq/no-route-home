@@ -3,6 +3,44 @@
 
 shell.unknown_command = {command}: this command does not exist
 shell.extra_word = {command}: too many words, remove "{word}"
+shell.missing_word = {command}: a word is missing. Write it like this: {usage}
+shell.sign = The shell does not have the sign {sign} yet. Double quotes make it text
+shell.open_quote = The second double quote is missing
+shell.empty_command = A command is missing before or after |
+shell.no_input = {command}: this command cannot be after |, only {reader} can
+
+file.missing = {command}: "{file}" does not exist
+file.not_a_folder = {command}: "{file}" is a file, not a folder
+file.not_a_file = {command}: "{file}" is a folder, not a file
+file.no_text = {command}: "{file}" has no text, only {size} KB of data
+file.no_right_to_delete = {command}: you do not have the right to delete "{file}"
+file.no_right_to_read = {command}: you do not have the right to read "{file}"
+
+# The help of each command: how to write it, what it does, and what else to know. A
+# row of the screen has 66 characters.
+help.about_one = To learn more about a command, type for example
+help.example = Example:
+help.usage = {command} [command]
+help.help = Lists the commands, or explains one
+help.more = A word in [ ] is not necessary.
+ls.usage = {command} [folder]
+ls.help = Lists files and folders
+ls.more = Without a folder, it lists the folder where you are.
+cd.usage = {command} [folder]
+cd.help = Goes to a different folder
+cd.more = Without a folder, it goes to ~, your home. The folder above is ..
+cat.usage = {command} file
+cat.help = Shows the text of a file
+cat.more = Write a name with spaces in double quotes.
+grep.usage = {command} word [file]
+grep.help = Shows only the lines that contain a word
+grep.more = After | it needs no file: it reads the output before the |.
+rm.usage = {command} file
+rm.help = Deletes a file
+rm.more = It deletes one file, not a folder. You cannot get it back.
+clear.usage = {command}
+clear.help = Clears the screen
+clear.more = Your files and your folder stay as they are.
 
 error.file = The game cannot read this file: {file}
 error.screen = The game cannot make its screen.

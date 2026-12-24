@@ -6,8 +6,11 @@ The words of the game. Code, tests and documents use each word only with this me
 | --- | --- |
 | **simulation** | The part of the program that has all rules of the game. It knows no window, no file and no clock of the system. |
 | **computer** | A fake computer in the simulation, with an address, a name, files, users and services. The computer of the player is the **laptop**. |
+| **user** | A person with an account on a computer, with a name, a home folder and rights. |
+| **right** | What a user can do in a folder and in all that is in it: read, or write. To delete a file, the user needs both. |
 | **shell** | The small language that the player types on the laptop. It looks like a Linux shell, but it is a language of its own. |
 | **command** | One word of the shell that does something, for example `ls`, with the values after it. |
+| **pipe** | The sign `\|` between two commands. It sends the output of the first one to the second one. |
 | **command line** | The line that the player types and edits. It gives the finished line to the shell. |
 | **task** | The work of a slow command: `scan`, `connect` or `get`. It takes game time, and all tasks share the speed of the laptop. |
 | **connection** | An open way from the laptop to one other computer. Only one can be open at a time. |

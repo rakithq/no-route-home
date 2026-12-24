@@ -157,6 +157,9 @@ std::expected<void, std::string> Screen::update(Size size, float delta_time) {
 
 void Screen::read_simulation() {
     const sim::Reading reading = simulation_.read();
+    if (reading.cleared) {
+        command_line_.clear();
+    }
     for (const sim::Line& line : reading.new_lines) {
         command_line_.print(to_command_line(line));
     }
