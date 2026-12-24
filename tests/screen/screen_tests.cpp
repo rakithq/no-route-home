@@ -63,6 +63,29 @@ TEST_CASE("Enter runs the line, and the files of the laptop show in the next fra
     CHECK(test.problems.empty());
 }
 
+TEST_CASE("clear leaves only the prompt on the screen") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    test.run("ls");
+    test.run("clear");
+    REQUIRE(test.update());
+    const std::vector<std::string> rows = test.rows();
+    REQUIRE(rows.size() == 1);
+    CHECK(rows[0] == "kite@laptop:~$  ");
+}
+
+TEST_CASE("each line of the help fits in one row of the panel") {
+    for (const std::string_view command : {"", "help", "ls", "cd", "cat", "grep", "rm", "clear"}) {
+        const TestScreen test;
+        REQUIRE(test.screen != nullptr);
+        test.run("help " + std::string(command));
+        REQUIRE(test.update());
+        // The typed line, the help and the prompt.
+        CHECK(test.rows().size() == (command.empty() ? 1 + 8 + 1 : 1 + 4 + 1));
+        CHECK(test.problems.empty());
+    }
+}
+
 TEST_CASE("each style of a part is a class of the style sheet") {
     const TestScreen test;
     REQUIRE(test.screen != nullptr);

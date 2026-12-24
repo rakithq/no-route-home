@@ -36,6 +36,9 @@ class CommandLine {
     // Adds an output line below the other ones.
     void print(Line line);
 
+    // Removes all output lines.
+    void clear() noexcept;
+
     // Adds text at the caret.
     void type(std::string_view text);
 

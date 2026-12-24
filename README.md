@@ -3,10 +3,11 @@
 **A hacking game for Windows and Linux. Type commands in a shell, write your own
 scripts, and get out before the trace finds you.**
 
-![A window with a dark shell panel: the player typed ls, and the shell shows the files of the laptop](docs/images/shell.png)
+![A window with a dark shell panel: the player searches a file with cat, a pipe and grep](docs/images/shell.png)
 
 > **Status: the start.** There is no mission to play yet. The program opens a window
-> with a shell, and `ls` shows the files of your laptop. The
+> with a shell, where you can go through the files of your laptop, read them, search
+> in them and delete them. The
 > [spec of the first milestone](docs/specs/m1-first-trace.md) tells what comes next.
 
 The game is not a tool for real attacks. All computers in it are fake, and it
@@ -46,8 +47,8 @@ cmake --workflow --preset release
 build/release/game/no-route-home
 ```
 
-Type a command and press Enter. Backspace deletes. `ls` is the only command that exists
-now. Close the window to end the game.
+Type `help` and press Enter to see all commands. `cat notes.txt | grep door` searches in
+a file. Backspace deletes. Close the window to end the game.
 
 | Option | What it does |
 | --- | --- |
