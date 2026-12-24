@@ -36,8 +36,42 @@ jobs:
     env:
       CC: gcc-14
       CXX: g++-14
+      SDL_TAG: release-3.4.20
     steps:
       - uses: actions/checkout@v7
+
+      # find_package(SDL3) looks in SDL3_ROOT. actions/cache does not accept
+      # a path with "..", so it is not next to the checkout.
+      - name: Set the SDL3 folder
+        if: matrix.language == 'c-cpp'
+        run: echo "SDL3_ROOT=$RUNNER_TEMP/sdl3" >> "$GITHUB_ENV"
+
+      - name: Cache SDL3
+        if: matrix.language == 'c-cpp'
+        id: sdl3-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.SDL3_ROOT }}
+          key: sdl3-console-${{ env.SDL_TAG }}-ubuntu-24.04-gcc-14
+
+      # Only the compiler uses this SDL3, so it needs no window.
+      - name: Build SDL3
+        if: matrix.language == 'c-cpp' && steps.sdl3-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "$SDL_TAG" https://github.com/libsdl-org/SDL.git "$RUNNER_TEMP/SDL"
+          cmake -S "$RUNNER_TEMP/SDL" -B "$RUNNER_TEMP/SDL/build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$SDL3_ROOT" \
+            -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_UNIX_CONSOLE_BUILD=ON
+          cmake --build "$RUNNER_TEMP/SDL/build"
+          cmake --install "$RUNNER_TEMP/SDL/build"
+
+      # Build the library before CodeQL starts, so that CodeQL reads only the
+      # code of the game. The library has its own CodeQL job.
+      - name: Build the UI library
+        if: matrix.language == 'c-cpp'
+        run: |
+          cmake --preset ci-release
+          cmake --build --preset ci-release --target rakit_ui rakit_ui_desktop rakit_ui_sdl3_gpu
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
@@ -47,9 +81,7 @@ jobs:
 
       - name: Build
         if: matrix.language == 'c-cpp'
-        run: |
-          cmake --preset ci-release
-          cmake --build --preset ci-release
+        run: cmake --build --preset ci-release
 
       - name: Analyze
         uses: github/codeql-action/analyze@v4

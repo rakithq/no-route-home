@@ -36,11 +36,13 @@ jobs:
             cxx: clang++-19
             preset: ci-sanitize
             clang-tidy: true
+          # This job also runs the game in a window.
           - name: Linux GCC (release)
             os: ubuntu-24.04
             cc: gcc-14
             cxx: g++-14
             preset: ci-release
+            run-game: true
           - name: Windows MSVC (address sanitizer)
             os: windows-2025
             cc: cl
@@ -54,17 +56,19 @@ jobs:
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
+      SDL_TAG: release-3.4.20
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install Ninja and the compiler (Linux)
+      # SDL3 needs the headers of X11 for a window.
+      - name: Install Ninja, the compiler and the X11 headers (Linux)
         if: runner.os == 'Linux'
         timeout-minutes: 10
         run: |
-          missing=""
+          missing="libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev"
           command -v ninja >/dev/null || missing="$missing ninja-build"
           command -v "$CC" >/dev/null || missing="$missing $CC"
-          if [ -n "$missing" ]; then sh scripts/install-packages.sh $missing; fi
+          sh scripts/install-packages.sh $missing
 
       - name: Set up MSVC environment (Windows)
         if: runner.os == 'Windows'
@@ -78,8 +82,59 @@ jobs:
             if ($_ -match '^([^=]+)=(.*)$') { "$($matches[1])=$($matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
           }
 
+      # find_package(SDL3) looks in SDL3_ROOT. actions/cache does not accept
+      # a path with "..", so it is not next to the checkout.
+      - name: Set the SDL3 folder
+        shell: bash
+        run: echo "SDL3_ROOT=$RUNNER_TEMP/sdl3" >> "$GITHUB_ENV"
+
+      # The runners have no SDL3 package, so build the pinned release once and
+      # keep it in the cache.
+      - name: Cache SDL3
+        id: sdl3-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.SDL3_ROOT }}
+          key: sdl3-x11-${{ env.SDL_TAG }}-${{ matrix.os }}-${{ matrix.cc }}
+
+      - name: Build SDL3
+        if: steps.sdl3-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "$SDL_TAG" https://github.com/libsdl-org/SDL.git "$RUNNER_TEMP/SDL"
+          cmake -S "$RUNNER_TEMP/SDL" -B "$RUNNER_TEMP/SDL/build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$SDL3_ROOT" \
+            -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
+          cmake --build "$RUNNER_TEMP/SDL/build"
+          cmake --install "$RUNNER_TEMP/SDL/build"
+
       - name: Configure, build and test
         run: cmake --workflow --preset ${{ matrix.preset }}
+
+      # The runner has no graphics card: Mesa draws on the processor. The
+      # Windows runner has no driver for Vulkan, so there the tests are all that
+      # runs.
+      - name: Install a display and a Vulkan driver
+        if: matrix.run-game
+        timeout-minutes: 10
+        run: sh scripts/install-packages.sh xvfb xdotool imagemagick mesa-vulkan-drivers
+
+      - name: Run the game
+        if: matrix.run-game
+        timeout-minutes: 5
+        run: |
+          mkdir -p pictures
+          xvfb-run -a -s "-screen 0 1600x900x24" \
+            sh tests/app/type_in_window.sh build/${{ matrix.preset }}/game/no-route-home pictures
+
+      - name: Upload the pictures
+        if: matrix.run-game && !cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-linux
+          path: pictures/
+          retention-days: 30
+          if-no-files-found: error
 
       - name: Install clang-tidy
         if: matrix.clang-tidy
@@ -91,6 +146,29 @@ jobs:
       - name: clang-tidy
         if: matrix.clang-tidy
         run: sh scripts/run-clang-tidy.sh build/${{ matrix.preset }}
+
+  # This runner has no SDL3, and the build downloads no library: when one of
+  # these parts uses the screen or the app, the build fails.
+  headless:
+    name: Parts without a window (no SDL3, no UI)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CC: gcc-14
+      CXX: g++-14
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Ninja and the compiler
+        timeout-minutes: 10
+        run: |
+          missing=""
+          command -v ninja >/dev/null || missing="$missing ninja-build"
+          command -v "$CC" >/dev/null || missing="$missing $CC"
+          if [ -n "$missing" ]; then sh scripts/install-packages.sh $missing; fi
+
+      - name: Configure, build and test
+        run: cmake --workflow --preset ci-headless
 
   format:
     name: Format (clang-format)

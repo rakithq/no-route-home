@@ -1,0 +1,21 @@
+# Glossary
+
+The words of the game. Code, tests and documents use each word only with this meaning.
+
+| Word | Meaning |
+| --- | --- |
+| **simulation** | The part of the program that has all rules of the game. It knows no window, no file and no clock of the system. |
+| **computer** | A fake computer in the simulation, with an address, a name, files, users and services. The computer of the player is the **laptop**. |
+| **shell** | The small language that the player types on the laptop. It looks like a Linux shell, but it is a language of its own. |
+| **command** | One word of the shell that does something, for example `ls`, with the values after it. |
+| **command line** | The line that the player types and edits. It gives the finished line to the shell. |
+| **task** | The work of a slow command: `scan`, `connect` or `get`. It takes game time, and all tasks share the speed of the laptop. |
+| **connection** | An open way from the laptop to one other computer. Only one can be open at a time. |
+| **service** | A program on a computer that waits on a port. It has a name, a version and one way in. |
+| **weakness** | An error in a service that lets a player in without a password. All weaknesses are invented. |
+| **noisy** | A noisy command can be seen by the people who protect a computer. It starts a trace, or makes a trace faster. |
+| **log** | A file that a computer writes for each new connection. It shows the time, the user and the address. |
+| **trace** | The search for the player that starts from a computer. When it has no time left, it finds the player, and the mission is lost. |
+| **start delay** | The time between the first connection to a computer and the start of its trace, when the player makes no noise. |
+| **mission** | The value that describes one job: the computers, the start numbers, the texts and the goals. |
+| **goal** | One thing that must be true to complete a mission. The goals of a mission have an order. |

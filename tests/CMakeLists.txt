@@ -1,5 +1,7 @@
 add_library(rakit_test_runner STATIC support/rakit_test_main.cpp)
 target_include_directories(rakit_test_runner PUBLIC support)
+target_compile_definitions(rakit_test_runner PUBLIC
+    "NO_ROUTE_HOME_ASSETS=\"${PROJECT_SOURCE_DIR}/assets/\"")
 
 # Adds a test program that uses the test runner in support/.
 #   no_route_home_add_test(<name> SOURCES <files...> LIBRARIES <targets...>)
@@ -11,15 +13,47 @@ function(no_route_home_add_test name)
 endfunction()
 
 no_route_home_add_test(no_route_home_sim_tests
-    SOURCES sim/version_tests.cpp
+    SOURCES sim/simulation_tests.cpp sim/texts_tests.cpp sim/version_tests.cpp
     LIBRARIES no_route_home_sim)
 target_compile_definitions(no_route_home_sim_tests PRIVATE
     "EXPECTED_VERSION=\"${PROJECT_VERSION}\"")
 
-string(REPLACE "." "\\." version_pattern "${PROJECT_VERSION}")
-add_test(NAME the_program_writes_its_version COMMAND no_route_home)
-set_tests_properties(the_program_writes_its_version PROPERTIES
-    PASS_REGULAR_EXPRESSION "^No Route Home ${version_pattern}\r?\n$")
+no_route_home_add_test(no_route_home_mission_tests
+    SOURCES mission/first_mission_tests.cpp
+    LIBRARIES no_route_home_mission)
+
+no_route_home_add_test(no_route_home_command_line_tests
+    SOURCES command_line/command_line_tests.cpp
+    LIBRARIES no_route_home_command_line)
+
+no_route_home_add_test(no_route_home_text_keys_tests
+    SOURCES text_keys_tests.cpp
+    LIBRARIES no_route_home_sim)
+target_compile_definitions(no_route_home_text_keys_tests PRIVATE
+    "NO_ROUTE_HOME_SOURCE=\"${PROJECT_SOURCE_DIR}/src\"")
+
+if(NO_ROUTE_HOME_BUILD_APP)
+    no_route_home_add_test(no_route_home_screen_tests
+        SOURCES screen/screen_tests.cpp
+        LIBRARIES no_route_home_screen no_route_home_mission)
+    target_compile_definitions(no_route_home_screen_tests PRIVATE
+        "NO_ROUTE_HOME_TEST_FILES=\"${CMAKE_CURRENT_BINARY_DIR}/files\"")
+
+    no_route_home_add_test(no_route_home_options_tests
+        SOURCES app/options_tests.cpp
+        LIBRARIES no_route_home_options)
+
+    string(REPLACE "." "\\." version_pattern "${PROJECT_VERSION}")
+    add_test(NAME the_program_writes_its_version COMMAND no_route_home --version)
+    set_tests_properties(the_program_writes_its_version PROPERTIES
+        PASS_REGULAR_EXPRESSION "^No Route Home ${version_pattern}\r?\n$")
+
+    add_test(NAME the_program_names_a_missing_text_file
+        COMMAND "${CMAKE_COMMAND}" "-DPROGRAM_FOLDER=$<TARGET_FILE_DIR:no_route_home>"
+            "-DPROGRAM=$<TARGET_FILE_NAME:no_route_home>"
+            "-DWORK_FOLDER=${CMAKE_CURRENT_BINARY_DIR}/files/missing-text-file"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/app/missing_text_file.cmake")
+endif()
 
 # The scripts need a POSIX shell.
 if(UNIX)

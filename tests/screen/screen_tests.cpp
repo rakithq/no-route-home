@@ -1,0 +1,172 @@
+#include "mission/first_mission.hpp"
+#include "rakit_test.hpp"
+#include "rakit_ui.h"
+#include "screen/screen.hpp"
+#include "test_screen.hpp"
+#include "test_texts.hpp"
+
+#include <cmath>
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <vector>
+
+using no_route_home::test::TestScreen;
+
+namespace {
+
+float right_of(const rkui_rect& box) {
+    return box.x + box.width;
+}
+
+float bottom_of(const rkui_rect& box) {
+    return box.y + box.height;
+}
+
+} // namespace
+
+TEST_CASE("the screen starts with the prompt, and with no warning about its assets") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    REQUIRE(test.update());
+    const std::vector<std::string> rows = test.rows();
+    REQUIRE(rows.size() == 1);
+    CHECK(rows[0] == "kite@laptop:~$  ");
+    CHECK(test.problems.empty());
+}
+
+TEST_CASE("a typed key is in the next frame, and Backspace deletes it") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    test.screen->type("l");
+    REQUIRE(test.update());
+    CHECK(test.rows().back() == "kite@laptop:~$ l ");
+    test.screen->type("x");
+    REQUIRE(test.update());
+    CHECK(test.rows().back() == "kite@laptop:~$ lx ");
+    test.screen->erase();
+    REQUIRE(test.update());
+    CHECK(test.rows().back() == "kite@laptop:~$ l ");
+}
+
+TEST_CASE("Enter runs the line, and the files of the laptop show in the next frame") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    test.run("ls");
+    REQUIRE(test.update());
+    const std::vector<std::string> rows = test.rows();
+    REQUIRE(rows.size() == 3);
+    CHECK(rows[0] == "kite@laptop:~$ ls");
+    CHECK(rows[1].contains("loot/"));
+    CHECK(rows[2] == "kite@laptop:~$  ");
+    CHECK(test.problems.empty());
+}
+
+TEST_CASE("each style of a part is a class of the style sheet") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    test.run("ls");
+    test.run("dance");
+    REQUIRE(test.update());
+    REQUIRE(test.find_all(".prompt").size() == 3);
+    REQUIRE(test.find_all(".command").size() == 2);
+    REQUIRE(test.find_all(".normal").size() == 1);
+    REQUIRE(test.find_all(".warning").size() == 1);
+    REQUIRE(test.find_all(".caret").size() == 1);
+    CHECK(test.text_of(test.find_all(".prompt")[0]) == "kite@laptop:~$ ");
+    CHECK(test.text_of(test.find_all(".command")[0]) == "ls");
+    CHECK(test.text_of(test.find_all(".normal")[0]).contains("loot/"));
+    CHECK(test.text_of(test.find_all(".warning")[0]).starts_with("dance:"));
+}
+
+TEST_CASE("the caret is directly after the typed text") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    test.screen->type("ls");
+    REQUIRE(test.update());
+    const rkui_rect text = test.box_of(test.find_all(".command")[0]);
+    const rkui_rect caret = test.box_of(test.find_all(".caret")[0]);
+    CHECK(std::abs(caret.x - right_of(text)) < 1.0F);
+    CHECK(std::abs(caret.width - (text.width / 2.0F)) < 1.0F);
+}
+
+TEST_CASE("the UI gets only the rows that the panel can show, and the newest ones") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    for (int count = 0; count < 100; ++count) {
+        test.run("ls");
+    }
+    test.screen->type("last");
+    REQUIRE(test.update());
+    CHECK(test.rows().size() == 17);
+    CHECK(test.rows().back() == "kite@laptop:~$ last ");
+    const rkui_rect panel = test.box_of(test.find_all("#panel")[0]);
+    CHECK(bottom_of(test.box_of(test.find_all(".row").back())) <= bottom_of(panel));
+}
+
+TEST_CASE("a long line continues in the next row, inside the panel") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    test.screen->type(std::string(100, 'w'));
+    REQUIRE(test.update());
+    const std::vector<std::string> rows = test.rows();
+    REQUIRE(rows.size() == 2);
+    CHECK(rows[0] == "kite@laptop:~$ " + std::string(51, 'w'));
+    CHECK(rows[1] == std::string(49, 'w') + " ");
+    const rkui_rect area = test.box_of(test.find_all("#rows")[0]);
+    CHECK(right_of(test.box_of(test.find_all(".command")[0])) <= right_of(area));
+}
+
+TEST_CASE("all sizes follow the height of the window") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    REQUIRE(test.update(1600.0F, 900.0F));
+    const rkui_rect small = test.box_of(test.find_all("#panel")[0]);
+    REQUIRE(test.update(3440.0F, 1800.0F));
+    const rkui_rect large = test.box_of(test.find_all("#panel")[0]);
+    CHECK(std::abs(large.width - (2.0F * small.width)) < 1.0F);
+    CHECK(std::abs(large.height - (2.0F * small.height)) < 1.0F);
+}
+
+TEST_CASE("a UI that cannot start gives a message") {
+    std::vector<std::string> problems;
+    rkui_texture_interface textures{};
+    // The UI needs all functions of the textures, or none.
+    textures.destroy = [](void* /*user_data*/, std::uint64_t /*texture*/) {};
+    const auto screen = no_route_home::screen::Screen::create({
+        .assets_folder = NO_ROUTE_HOME_ASSETS,
+        .textures = textures,
+        .mission = no_route_home::mission::first_mission(),
+        .texts = no_route_home::test::real_texts(problems),
+        .report = no_route_home::test::report_to(problems),
+    });
+    REQUIRE(!screen);
+    CHECK(screen.error() == "The game cannot make its screen.");
+}
+
+// The folder is in the build directory, so that another build does not use it
+// too.
+TEST_CASE("a missing file stops the start, and the message has its name") {
+    namespace fs = std::filesystem;
+    for (const std::string_view name : {
+             "ui/shell.html",
+             "ui/shell.css",
+             "fonts/IBMPlexMono-Regular.ttf",
+             "fonts/IBMPlexMono-SemiBold.ttf",
+             "fonts/Barlow-Medium.ttf",
+             "fonts/BarlowCondensed-Medium.ttf",
+             "fonts/BarlowCondensed-SemiBold.ttf",
+         }) {
+        const fs::path folder = NO_ROUTE_HOME_TEST_FILES "/missing-file";
+        fs::remove_all(folder);
+        fs::create_directories(folder);
+        fs::copy(NO_ROUTE_HOME_ASSETS, folder, fs::copy_options::recursive);
+        CHECK(fs::remove(folder / name));
+        const TestScreen test(folder.generic_string() + "/");
+        CHECK(test.screen == nullptr);
+        CHECK(test.error.contains(name.substr(name.find('/'))));
+        // A developer also gets the message of the UI library.
+        CHECK(!test.problems.empty());
+    }
+}

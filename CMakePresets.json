@@ -62,6 +62,21 @@
       }
     },
     {
+      "name": "headless",
+      "displayName": "Only the parts that need no window, and their tests: no SDL3 and no download",
+      "inherits": "debug",
+      "cacheVariables": {
+        "NO_ROUTE_HOME_BUILD_APP": "OFF"
+      }
+    },
+    {
+      "name": "ci-headless",
+      "inherits": [
+        "ci",
+        "headless"
+      ]
+    },
+    {
       "name": "ci-release",
       "inherits": [
         "ci",
@@ -99,6 +114,14 @@
     {
       "name": "sanitize-msvc",
       "configurePreset": "sanitize-msvc"
+    },
+    {
+      "name": "headless",
+      "configurePreset": "headless"
+    },
+    {
+      "name": "ci-headless",
+      "configurePreset": "ci-headless"
     },
     {
       "name": "ci-release",
@@ -144,6 +167,16 @@
       "name": "sanitize-msvc",
       "inherits": "base",
       "configurePreset": "sanitize-msvc"
+    },
+    {
+      "name": "headless",
+      "inherits": "base",
+      "configurePreset": "headless"
+    },
+    {
+      "name": "ci-headless",
+      "inherits": "base",
+      "configurePreset": "ci-headless"
     },
     {
       "name": "ci-release",
@@ -227,6 +260,40 @@
         {
           "type": "test",
           "name": "sanitize-msvc"
+        }
+      ]
+    },
+    {
+      "name": "headless",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "headless"
+        },
+        {
+          "type": "build",
+          "name": "headless"
+        },
+        {
+          "type": "test",
+          "name": "headless"
+        }
+      ]
+    },
+    {
+      "name": "ci-headless",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "ci-headless"
+        },
+        {
+          "type": "build",
+          "name": "ci-headless"
+        },
+        {
+          "type": "test",
+          "name": "ci-headless"
         }
       ]
     },
