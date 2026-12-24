@@ -177,4 +177,26 @@ using sim::File, sim::Folder, sim::Kilobytes, sim::Line, sim::Mission, sim::Part
     return game.read().prompt.front().text;
 }
 
+// The line after Tab, and then the possible names. A ^ is the caret.
+[[nodiscard]] inline std::string tab(const Simulation& game, std::string_view line) {
+    const std::size_t caret = line.find('^');
+    std::string typed(line);
+    typed.erase(caret, 1);
+    const sim::Completion completion = game.complete(typed, caret);
+    if (completion.names.empty()) {
+        return "no name";
+    }
+    typed.replace(completion.start, caret - completion.start, completion.text + "^");
+    std::string names;
+    for (const std::string& name : completion.names) {
+        names += (names.empty() ? "" : ", ") + name;
+    }
+    return typed + " [" + names + "]";
+}
+
+// The same in a new game.
+[[nodiscard]] inline std::string tab(std::string_view line) {
+    return tab(start(), line);
+}
+
 } // namespace no_route_home::test

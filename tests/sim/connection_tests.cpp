@@ -568,3 +568,30 @@ TEST_CASE("10,000 random lines with slow commands do not stop the game") {
     CHECK(connections > 50);
     CHECK(copies > 10);
 }
+
+TEST_CASE("during a connection, Tab gives the names on the other computer") {
+    Simulation game = start_with_depot();
+    CHECK(tab(game, "cat li^") == "no name");
+    CHECK(slow_answer(game, "connect 192.0.2.20 80", 2s) == "n[guest is on 192.0.2.20]/");
+    CHECK(tab(game, "cat li^") == "cat list.txt ^ [list.txt]");
+    CHECK(tab(game, "get ^") == "get ^ [list.txt, old/, photo.dat]");
+    CHECK(tab(game, "cat todo^") == "no name");
+    // The guest cannot read the root folder and the home folder of mia.
+    CHECK(tab(game, "ls /^") == "no name");
+    CHECK(tab(game, "cat /home/^") == "no name");
+    CHECK(tab(game, "cat /home/mia/^") == "no name");
+    CHECK(tab(game, "cat ../home/mia/l^") == "no name");
+    game.run("disconnect");
+    CHECK(tab(game, "cat li^") == "no name");
+    CHECK(tab(game, "cat todo^") == "cat todo.txt ^ [todo.txt]");
+}
+
+TEST_CASE("Tab works while a slow command runs, and changes nothing") {
+    Simulation game = start_with_depot();
+    game.run("scan 192.0.2.20");
+    static_cast<void>(game.read());
+    CHECK(tab(game, "cat todo^") == "cat todo.txt ^ [todo.txt]");
+    const Reading reading = game.read();
+    CHECK(reading.new_lines.empty());
+    CHECK(show(reading.progress) == "n[[........................................] ]d[0 %, 8.0 s]");
+}

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Types ls and scan in the real window of the game on Linux, stops the scan, makes the
-# window smaller, and saves pictures of it. Then runs --measure. Its times are not a
+# Types ls and scan in the real window of the game on Linux, stops the scan, uses the keys
+# for the line and for scrolling, makes the window smaller, and saves pictures of it. Then runs --measure. Its times are not a
 # result, because the runner has no graphics card.
 #
 #   sh tests/app/type_in_window.sh PROGRAM FOLDER
@@ -102,12 +102,52 @@ picture window-stopped
 [ "$stopped" = yes ] || fail "Ctrl+C does not stop the scan"
 rm "$folder/window-first.png" "$folder/window-later.png"
 
+# The keys for the line: in the end, the line is "cat notes.txt" with the caret at its end.
+xdotool type 'ca'
+wait_for_change window-ca window-stopped
+xdotool key Tab
+wait_for_change window-tab window-ca
+xdotool type 'ntesx'
+wait_for_change window-typed window-tab
+xdotool key Home
+wait_for_change window-home window-typed
+xdotool key End BackSpace Left Left Left
+wait_for_change window-left window-home
+xdotool type 'o'
+wait_for_change window-o window-left
+xdotool key Right Right Right Tab
+wait_for_change window-notes window-o
+xdotool key Return
+wait_for_change window-cat window-notes
+xdotool key Up
+wait_for_change window-up window-cat
+xdotool key Up Home
+wait_for_change window-old window-up
+xdotool key Delete
+wait_for_change window-delete window-old
+xdotool key Down Return
+wait_for_change window-cat2 window-delete
+
+# The two answers are longer than the panel. Page Down goes back to the newest row, and
+# so does the wheel.
+xdotool key Prior
+wait_for_change window-page window-cat2
+xdotool key Next
+wait_for_change window-newest window-page
+same window-newest window-cat2 || fail "Page Down does not go back to the newest row"
+xdotool click 4
+wait_for_change window-wheel window-newest
+same window-wheel window-page && fail "the wheel moves as far as Page Up"
+xdotool click 5
+wait_for_change window-newest window-wheel
+same window-newest window-cat2 || fail "the wheel does not go back to the newest row"
+
 xdotool windowsize --sync "$window" 1280 720
-wait_for_change window-small window-stopped
+wait_for_change window-small window-newest
 
 # In the small window, the same picture is smaller. A window that the game does not
 # draw again has only a part of the old picture, and that is 0.15 away.
-convert "$folder/window-stopped.png" -resize 1280x720 "$folder/expected.png"
+convert "$folder/window-newest.png" -resize 1280x720 "$folder/expected.png"
 convert "$folder/window-small.png" -crop 1280x720+0+0 +repage "$folder/small.png"
 difference=$(compare -metric RMSE "$folder/expected.png" "$folder/small.png" null: 2>&1 |
     sed 's/.*(\(.*\)).*/\1/')

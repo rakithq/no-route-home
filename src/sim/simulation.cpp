@@ -37,20 +37,6 @@ constexpr std::uint64_t units_of_second = 100;
 constexpr std::uint64_t units_of_step = units_of_second * step_length / std::chrono::seconds{1};
 static_assert(units_of_step > 0);
 
-// The names of the files and folders, with a slash after the name of a folder.
-std::vector<std::string> names_in(const Folder& folder) {
-    std::vector<std::string> names;
-    names.reserve(folder.files.size() + folder.folders.size());
-    for (const File& file : folder.files) {
-        names.push_back(file.name);
-    }
-    for (const Folder& inner : folder.folders) {
-        names.push_back(inner.name + "/");
-    }
-    std::ranges::sort(names);
-    return names;
-}
-
 std::vector<Line> split_lines(std::string_view text) {
     std::vector<Line> lines;
     while (!text.empty()) {
@@ -69,6 +55,29 @@ std::string text_of(const Line& line) {
     return text;
 }
 
+// A character in UTF-8 has one first byte, and possibly some next bytes.
+bool is_next_byte(char byte) noexcept {
+    constexpr unsigned mask = 0xC0;
+    constexpr unsigned next = 0x80;
+    return (static_cast<unsigned char>(byte) & mask) == next;
+}
+
+// The start that all names have in common. The names are in the order of the alphabet, so
+// the first and the last one have the least in common.
+std::string common_start(const std::vector<std::string>& names) {
+    const std::string& first = names.front();
+    const std::string& last = names.back();
+    auto size = static_cast<std::size_t>(std::ranges::mismatch(first, last).in1 - first.begin());
+    // Two characters can have the same first byte.
+    while (size < first.size() && is_next_byte(first[size])) {
+        --size;
+    }
+    return first.substr(0, size);
+}
+
+// What Tab can complete.
+enum class NameKind : std::uint8_t { none, commands, folders, files_and_folders };
+
 } // namespace
 
 struct Simulation::Command {
@@ -80,6 +89,8 @@ struct Simulation::Command {
     Result<SlowWork> (Simulation::*start)(const Call& call) = nullptr;
     // The command can be before |.
     bool can_write_into_pipe = true;
+    // The names that its last value can have.
+    NameKind name_kind = NameKind::none;
     // One line each: how to write it, what it does, and what else to know.
     Key usage;
     Key help;
@@ -94,6 +105,7 @@ std::span<const Simulation::Command> Simulation::commands() noexcept {
             .min_values = 0,
             .max_values = 1,
             .run = &Simulation::help,
+            .name_kind = NameKind::commands,
             .usage = Key{"help.usage"},
             .help = Key{"help.help"},
             .more = Key{"help.more"},
@@ -104,6 +116,7 @@ std::span<const Simulation::Command> Simulation::commands() noexcept {
             .min_values = 0,
             .max_values = 1,
             .run = &Simulation::ls,
+            .name_kind = NameKind::folders,
             .usage = Key{"ls.usage"},
             .help = Key{"ls.help"},
             .more = Key{"ls.more"},
@@ -114,6 +127,7 @@ std::span<const Simulation::Command> Simulation::commands() noexcept {
             .min_values = 0,
             .max_values = 1,
             .run = &Simulation::cd,
+            .name_kind = NameKind::folders,
             .usage = Key{"cd.usage"},
             .help = Key{"cd.help"},
             .more = Key{"cd.more"},
@@ -124,6 +138,7 @@ std::span<const Simulation::Command> Simulation::commands() noexcept {
             .min_values = 1,
             .max_values = 1,
             .run = &Simulation::cat,
+            .name_kind = NameKind::files_and_folders,
             .usage = Key{"cat.usage"},
             .help = Key{"cat.help"},
             .more = Key{"cat.more"},
@@ -134,6 +149,7 @@ std::span<const Simulation::Command> Simulation::commands() noexcept {
             .min_values = 2,
             .max_values = 2,
             .run = &Simulation::grep,
+            .name_kind = NameKind::files_and_folders,
             .usage = Key{"grep.usage"},
             .help = Key{"grep.help"},
             .more = Key{"grep.more"},
@@ -144,6 +160,7 @@ std::span<const Simulation::Command> Simulation::commands() noexcept {
             .min_values = 1,
             .max_values = 1,
             .run = &Simulation::rm,
+            .name_kind = NameKind::files_and_folders,
             .usage = Key{"rm.usage"},
             .help = Key{"rm.help"},
             .more = Key{"rm.more"},
@@ -186,6 +203,7 @@ std::span<const Simulation::Command> Simulation::commands() noexcept {
             .max_values = 1,
             .start = &Simulation::get,
             .can_write_into_pipe = false,
+            .name_kind = NameKind::files_and_folders,
             .usage = Key{"get.usage"},
             .help = Key{"get.help"},
             .more = Key{"get.more"},
@@ -363,6 +381,79 @@ Simulation::Result<Simulation::Call> Simulation::read_command(Words words, bool 
     return Call{.command = command, .values = std::move(words), .into_pipe = false};
 }
 
+std::vector<std::string> Simulation::command_names(bool after_pipe) {
+    std::vector<std::string> names;
+    for (const Command& command : commands()) {
+        if (!after_pipe || command.name == reader) {
+            names.emplace_back(command.name);
+        }
+    }
+    std::ranges::sort(names);
+    return names;
+}
+
+std::vector<std::string> Simulation::possible_names(const LastWord& word,
+                                                    std::string_view folder) const {
+    NameKind kind = NameKind::commands;
+    if (!word.before.empty()) {
+        const Result<const Command*> command = find_command(word.before.front());
+        // After |, no command reads a file.
+        const bool has_names =
+            command && !word.after_pipe && word.before.size() == (*command)->max_values;
+        kind = has_names ? (*command)->name_kind : NameKind::none;
+    }
+    if (kind == NameKind::none || (kind == NameKind::commands && !folder.empty())) {
+        return {};
+    }
+    if (kind == NameKind::commands) {
+        return command_names(word.after_pipe);
+    }
+    // Without the right to read the folder, there is no place.
+    const std::expected<Place, PathError> place =
+        find_place(computer().root, user(), this->folder(), folder.empty() ? "." : folder);
+    if (!place) {
+        return {};
+    }
+    std::vector<std::string> names = names_in(*place->folder);
+    if (kind == NameKind::folders) {
+        std::erase_if(names, [](const std::string& name) { return !name.ends_with('/'); });
+    }
+    return names;
+}
+
+Completion Simulation::complete(std::string_view line, std::size_t caret) const {
+    const std::expected<LastWord, ParseError> word = last_word(line.substr(0, caret));
+    if (!word) {
+        return {};
+    }
+    const std::string_view text = word->text;
+    const std::string_view folder = text.substr(0, text.rfind('/') + 1);
+    const std::string_view typed = text.substr(folder.size());
+    std::vector<std::string> names = possible_names(*word, folder);
+    std::erase_if(names, [typed](const std::string& name) { return !name.starts_with(typed); });
+    if (names.empty()) {
+        return {};
+    }
+    std::string full = std::string(folder) + common_start(names);
+    const bool finished = names.size() == 1 && !full.ends_with('/');
+    const std::string_view after = line.substr(caret);
+    if (word->in_quotes && after.starts_with('"')) {
+        // The double quotes of the player are complete.
+        full = "\"" + full;
+        return {.names = std::move(names), .start = word->start, .text = std::move(full)};
+    }
+    if (word->in_quotes) {
+        // The player closes the double quotes after a part of a name.
+        full = "\"" + full + (finished ? "\"" : "");
+    } else {
+        full = write_word(full);
+    }
+    if (finished && !after.starts_with(' ')) {
+        full += ' ';
+    }
+    return {.names = std::move(names), .start = word->start, .text = std::move(full)};
+}
+
 Simulation::Result<Simulation::Lines> Simulation::help(const Call& call, const Lines& /*input*/) {
     Lines lines;
     if (call.values.empty()) {
@@ -452,7 +543,9 @@ Simulation::Result<Simulation::Lines> Simulation::rm(const Call& call, const Lin
     }
     // A copy, because the files move.
     const std::string name = place->file->name;
-    std::erase_if(place->folder->files, [&name](const File& file) { return file.name == name; });
+    // The folder is there, so this only finds it.
+    Folder& folder = make_folder(computer().root, place->folder_path);
+    std::erase_if(folder.files, [&name](const File& file) { return file.name == name; });
     return {};
 }
 
@@ -463,7 +556,7 @@ Simulation::Result<Simulation::Lines> Simulation::clear(const Call& /*call*/,
     return {};
 }
 
-Simulation::Result<Place> Simulation::find(const Call& call, std::string_view path) {
+Simulation::Result<Place> Simulation::find(const Call& call, std::string_view path) const {
     const auto message = [&](PathError error) {
         switch (error) {
         case PathError::missing:
@@ -478,7 +571,7 @@ Simulation::Result<Place> Simulation::find(const Call& call, std::string_view pa
     return find_place(computer().root, user(), folder(), path).transform_error(message);
 }
 
-Simulation::Result<Place> Simulation::find_folder(const Call& call, std::string_view path) {
+Simulation::Result<Place> Simulation::find_folder(const Call& call, std::string_view path) const {
     Result<Place> place = find(call, path);
     if (place && place->file != nullptr) {
         return std::unexpected(file_message(Key{"file.not_a_folder"}, call, path));
@@ -486,7 +579,7 @@ Simulation::Result<Place> Simulation::find_folder(const Call& call, std::string_
     return place;
 }
 
-Simulation::Result<Place> Simulation::find_file(const Call& call, std::string_view path) {
+Simulation::Result<Place> Simulation::find_file(const Call& call, std::string_view path) const {
     Result<Place> place = find(call, path);
     if (place && place->file == nullptr) {
         return std::unexpected(file_message(Key{"file.not_a_file"}, call, path));
@@ -495,7 +588,7 @@ Simulation::Result<Place> Simulation::find_file(const Call& call, std::string_vi
 }
 
 Simulation::Result<Simulation::Lines> Simulation::read_file(const Call& call,
-                                                            std::string_view path) {
+                                                            std::string_view path) const {
     const Result<Place> place = find_file(call, path);
     if (!place) {
         return std::unexpected(place.error());
@@ -538,6 +631,10 @@ Computer& Simulation::computer() noexcept {
     return connection_ ? *connection_->computer : mission_.laptop;
 }
 
+const Computer& Simulation::computer() const noexcept {
+    return connection_ ? *connection_->computer : mission_.laptop;
+}
+
 const User& Simulation::user() const noexcept {
     return connection_ ? *connection_->user : mission_.laptop.users.front();
 }
@@ -546,10 +643,14 @@ std::string& Simulation::folder() noexcept {
     return connection_ ? connection_->folder : folder_;
 }
 
+const std::string& Simulation::folder() const noexcept {
+    return connection_ ? connection_->folder : folder_;
+}
+
 Line Simulation::prompt() const {
     const std::string& home = user().home;
     const std::string& name = connection_ ? connection_->computer->name : mission_.laptop.name;
-    std::string folder = connection_ ? connection_->folder : folder_;
+    std::string folder = this->folder();
     if (folder == home || folder.starts_with(home + "/")) {
         folder.replace(0, home.size(), "~");
     }

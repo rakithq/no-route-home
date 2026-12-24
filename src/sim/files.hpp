@@ -7,13 +7,14 @@
 #include <expected>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace no_route_home::sim {
 
 // What a path leads to.
 struct Place {
     // The folder itself, or the folder that has the file.
-    Folder* folder;
+    const Folder* folder;
     // The absolute path of the folder.
     std::string folder_path;
     // Null when the path leads to a folder.
@@ -26,7 +27,11 @@ enum class PathError : std::uint8_t { missing, not_a_folder, no_right_to_read };
 // folder `from`, and ~ is the home folder. The user needs the right to read the
 // folder. Without it, the error does not tell what is in there.
 [[nodiscard]] std::expected<Place, PathError>
-find_place(Folder& root, const User& user, std::string_view from, std::string_view path);
+find_place(const Folder& root, const User& user, std::string_view from, std::string_view path);
+
+// The names of the files and folders, in the order of the alphabet. The name of a folder
+// ends with a slash.
+[[nodiscard]] std::vector<std::string> names_in(const Folder& folder);
 
 // Gives the folder with this absolute path. Makes each folder of the path that is
 // not there.

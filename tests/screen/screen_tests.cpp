@@ -1,7 +1,9 @@
+#include "command_line/command_line.hpp"
 #include "mission/first_mission.hpp"
 #include "rakit_test.hpp"
 #include "rakit_ui.h"
 #include "screen/screen.hpp"
+#include "test_folder.hpp"
 #include "test_screen.hpp"
 #include "test_texts.hpp"
 
@@ -9,12 +11,13 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
 
 using namespace std::chrono_literals;
+using no_route_home::command_line::Move;
+using no_route_home::test::AssetsWithout;
 using no_route_home::test::TestScreen;
 
 namespace {
@@ -313,6 +316,176 @@ TEST_CASE("scroll shows older rows with no caret, and a typed key goes back") {
     CHECK(test.find_all(".caret").size() == 1);
 }
 
+TEST_CASE("the player corrects the middle of the line, and the caret is on a character") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    test.screen->type("cat ntes.txt");
+    for (int count = 0; count < 7; ++count) {
+        test.screen->move(Move::left);
+    }
+    test.screen->type("o");
+    REQUIRE(test.update());
+    CHECK(test.rows().back() == "kite@laptop:~$ cat notes.txt");
+    REQUIRE(test.find_all(".caret").size() == 1);
+    CHECK(test.text_of(test.find_all(".caret")[0]) == "t");
+    // The text does not move below the caret.
+    const rkui_rect caret = test.box_of(test.find_all(".caret")[0]);
+    const rkui_rect before = test.box_of(test.find_all(".command")[0]);
+    const rkui_rect after = test.box_of(test.find_all(".command")[1]);
+    CHECK(std::abs(caret.x - right_of(before)) < 1.0F);
+    CHECK(std::abs(after.x - right_of(caret)) < 1.0F);
+    CHECK(std::abs(caret.width - (before.width / 6.0F)) < 1.0F);
+}
+
+TEST_CASE("Right, Delete, Home and End change the line that Enter runs") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    test.screen->type("cat notess.txt");
+    for (int count = 0; count < 6; ++count) {
+        test.screen->move(Move::left);
+    }
+    test.screen->move(Move::right);
+    test.screen->erase_next();
+    test.screen->move(Move::start);
+    REQUIRE(test.update());
+    CHECK(test.text_of(test.find_all(".caret")[0]) == "c");
+    test.screen->move(Move::end);
+    test.screen->enter();
+    REQUIRE(test.update());
+    CHECK(test.rows()[1] == "Things to do");
+    CHECK(test.problems.empty());
+}
+
+TEST_CASE("Up and Down show the old commands") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    test.run("ls");
+    test.run("cd music");
+    test.screen->older();
+    test.screen->older();
+    REQUIRE(test.update());
+    CHECK(test.rows().back() == "kite@laptop:~/music$ ls ");
+    test.screen->newer();
+    REQUIRE(test.update());
+    CHECK(test.rows().back() == "kite@laptop:~/music$ cd music ");
+}
+
+TEST_CASE("Tab completes a name, and a second Tab lists the names above the prompt") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    test.screen->type("ca");
+    test.screen->complete();
+    test.screen->type("mu");
+    test.screen->complete();
+    REQUIRE(test.update());
+    REQUIRE(test.rows().size() == 1);
+    CHECK(test.rows()[0] == "kite@laptop:~$ cat music/ ");
+    test.screen->complete();
+    test.screen->complete();
+    REQUIRE(test.update());
+    REQUIRE(test.rows().size() == 2);
+    CHECK(test.rows()[0] == "night-bus.mp3   old-demo.mp3   rain-on-tin.mp3   songs.txt");
+    CHECK(test.rows()[1] == "kite@laptop:~$ cat music/ ");
+    REQUIRE(test.find_all(".dim").size() == 1);
+    test.screen->type("s");
+    test.screen->complete();
+    test.screen->enter();
+    REQUIRE(test.update());
+    CHECK(test.rows()[2] == "Night Bus - 4:29");
+}
+
+TEST_CASE("Tab completes the word at the caret, and not the last one") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    test.screen->type("cat no | grep door");
+    for (int count = 0; count < 12; ++count) {
+        test.screen->move(Move::left);
+    }
+    test.screen->complete();
+    REQUIRE(test.update());
+    CHECK(test.rows().back() == "kite@laptop:~$ cat notes.txt | grep door");
+}
+
+TEST_CASE("Tab works while a slow command runs, and its list is above the progress") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    test.run("scan 192.0.2.10");
+    test.screen->type("l");
+    test.screen->complete();
+    test.screen->complete();
+    test.screen->complete();
+    REQUIRE(test.update());
+    const std::vector<std::string> rows = test.rows();
+    REQUIRE(rows.size() == 4);
+    CHECK(rows[1] == "loot/   music/");
+    CHECK(rows[2].starts_with("[...."));
+    CHECK(rows[3] == "ls  ");
+}
+
+TEST_CASE("the view does not move while the player reads old rows and a scan ends") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    for (int count = 0; count < 3; ++count) {
+        test.run("cat notes.txt");
+    }
+    test.run("scan 192.0.2.10");
+    test.screen->scroll_pages(1);
+    REQUIRE(test.update());
+    const std::vector<std::string> before = test.rows();
+    REQUIRE(before.size() == 17);
+    test.pass(4s);
+    REQUIRE(test.update());
+    CHECK(test.rows() == before);
+    test.pass(4s);
+    REQUIRE(test.update());
+    CHECK(test.rows() == before);
+}
+
+TEST_CASE("page down goes back to the prompt after a scan that ended while the player read") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    for (int count = 0; count < 3; ++count) {
+        test.run("cat notes.txt");
+    }
+    test.run("scan 192.0.2.10");
+    test.screen->scroll_pages(1);
+    test.pass(8s);
+    test.screen->scroll_pages(-9);
+    REQUIRE(test.update());
+    CHECK(test.rows().back() == "kite@laptop:~$  ");
+    CHECK(test.rows()[15].starts_with("2210"));
+}
+
+TEST_CASE("Ctrl+C is a key too: the view goes back to the newest row") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    for (int count = 0; count < 3; ++count) {
+        test.run("cat notes.txt");
+    }
+    test.run("scan 192.0.2.10");
+    test.screen->scroll(5);
+    test.screen->stop();
+    REQUIRE(test.update());
+    CHECK(test.rows()[15] == "scan: stopped");
+}
+
+TEST_CASE("Enter during a slow command also moves the view back to the newest row") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    for (int count = 0; count < 3; ++count) {
+        test.run("cat notes.txt");
+    }
+    test.run("scan 192.0.2.10");
+    REQUIRE(test.update());
+    const std::vector<std::string> newest = test.rows();
+    test.screen->scroll(5);
+    REQUIRE(test.update());
+    CHECK(test.rows() != newest);
+    test.screen->enter();
+    REQUIRE(test.update());
+    CHECK(test.rows() == newest);
+}
+
 TEST_CASE("a UI that cannot start gives a message") {
     std::vector<std::string> problems;
     rkui_texture_interface textures{};
@@ -329,10 +502,7 @@ TEST_CASE("a UI that cannot start gives a message") {
     CHECK(screen.error() == "The game cannot make its screen.");
 }
 
-// The folder is in the build directory, so that another build does not use it
-// too.
 TEST_CASE("a missing file stops the start, and the message has its name") {
-    namespace fs = std::filesystem;
     for (const std::string_view name : {
              "ui/shell.html",
              "ui/shell.css",
@@ -342,12 +512,8 @@ TEST_CASE("a missing file stops the start, and the message has its name") {
              "fonts/BarlowCondensed-Medium.ttf",
              "fonts/BarlowCondensed-SemiBold.ttf",
          }) {
-        const fs::path folder = NO_ROUTE_HOME_TEST_FILES "/missing-file";
-        fs::remove_all(folder);
-        fs::create_directories(folder);
-        fs::copy(NO_ROUTE_HOME_ASSETS, folder, fs::copy_options::recursive);
-        CHECK(fs::remove(folder / name));
-        const TestScreen test(folder.generic_string() + "/");
+        const AssetsWithout assets(name);
+        const TestScreen test(assets.path());
         CHECK(test.screen == nullptr);
         CHECK(test.error.contains(name.substr(name.find('/'))));
         // A developer also gets the message of the UI library.
@@ -357,7 +523,6 @@ TEST_CASE("a missing file stops the start, and the message has its name") {
 
 // The UI loads a picture only for a graphics card. This one keeps no pixels.
 TEST_CASE("a missing picture of the city stops the game, and the message has its name") {
-    namespace fs = std::filesystem;
     rkui_texture_interface textures{};
     textures.create = [](void* /*user_data*/, std::uint32_t /*width*/, std::uint32_t /*height*/,
                          rkui_texture_format /*format*/, std::uint64_t* texture) -> rkui_result {
@@ -373,12 +538,8 @@ TEST_CASE("a missing picture of the city stops the game, and the message has its
     CHECK(good.update());
     CHECK(good.problems.empty());
 
-    const fs::path folder = NO_ROUTE_HOME_TEST_FILES "/missing-picture";
-    fs::remove_all(folder);
-    fs::create_directories(folder);
-    fs::copy(NO_ROUTE_HOME_ASSETS, folder, fs::copy_options::recursive);
-    CHECK(fs::remove(folder / "ui/city.png"));
-    const TestScreen test(folder.generic_string() + "/", textures);
+    const AssetsWithout assets("ui/city.png");
+    const TestScreen test(assets.path(), textures);
     REQUIRE(test.screen != nullptr);
     const auto updated = test.screen->update({.width = 1600.0F, .height = 900.0F}, 0.0F);
     REQUIRE(!updated);

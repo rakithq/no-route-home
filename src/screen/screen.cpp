@@ -28,9 +28,9 @@ namespace {
 // size of the window, because all sizes in the panel follow the window.
 constexpr command_line::Size panel{.columns = 66, .rows = 17};
 
-// The places for the parts of a line in assets/ui/shell.html. The caret has the
-// last one.
-constexpr std::size_t panel_parts = sim::max_parts + 1;
+// The places for the parts of a line in assets/ui/shell.html. The line that the player
+// types also fits: the prompt, and three parts with the caret in the middle.
+constexpr std::size_t panel_parts = sim::max_parts;
 
 // One frame moves the game forward by this time at most.
 constexpr std::chrono::nanoseconds longest_frame = std::chrono::milliseconds{250};
@@ -47,8 +47,14 @@ constexpr int style_number(sim::Style style) noexcept {
     return static_cast<int>(style);
 }
 
+// The simulation has no caret, so its style comes after the ones of the simulation.
+constexpr int caret_style = style_number(sim::Style::warning) + 1;
+
 // The class in the style sheet.
 const char* class_of(int style) noexcept {
+    if (style == caret_style) {
+        return "caret";
+    }
     switch (static_cast<sim::Style>(style)) {
     case sim::Style::prompt:
         return "prompt";
@@ -103,7 +109,11 @@ Screen::Screen(ScreenOptions options)
       texts_(options.texts), report_(std::move(options.report)),
       laptop_name_(options.mission.laptop.name), laptop_address_(options.mission.laptop.address),
       simulation_(std::move(options.mission), std::move(options.texts)),
-      command_line_(style_number(sim::Style::command)) {
+      command_line_(panel, {
+                               .typed = style_number(sim::Style::command),
+                               .caret = caret_style,
+                               .names = style_number(sim::Style::dim),
+                           }) {
     read_simulation();
 }
 
@@ -181,8 +191,31 @@ void Screen::erase() {
     command_line_.erase();
 }
 
+void Screen::erase_next() {
+    command_line_.erase_next();
+}
+
+void Screen::move(command_line::Move move) {
+    command_line_.move(move);
+}
+
+void Screen::older() {
+    command_line_.older();
+}
+
+void Screen::newer() {
+    command_line_.newer();
+}
+
+void Screen::complete() {
+    const sim::Completion completion =
+        simulation_.complete(command_line_.typed(), command_line_.caret());
+    command_line_.complete(completion.start, completion.text, completion.names);
+}
+
 void Screen::enter() {
     if (busy_) {
+        command_line_.show_newest();
         return;
     }
     simulation_.run(command_line_.enter());
@@ -190,10 +223,15 @@ void Screen::enter() {
 }
 
 void Screen::scroll(std::ptrdiff_t rows) {
-    command_line_.scroll(rows, panel);
+    command_line_.scroll(rows);
+}
+
+void Screen::scroll_pages(std::ptrdiff_t pages) {
+    command_line_.scroll_pages(pages);
 }
 
 void Screen::stop() {
+    command_line_.show_newest();
     simulation_.stop();
     read_simulation();
 }
@@ -245,17 +283,13 @@ void Screen::read_simulation() {
 }
 
 void Screen::fill_rows() {
-    std::vector<command_line::Line> lines = command_line_.view(panel);
+    std::vector<command_line::Line> lines = command_line_.view();
     rows_.clear();
     for (command_line::Line& line : lines) {
         Row& row = rows_.emplace_back();
         for (command_line::Part& part : line) {
             row.push_back({.text = std::move(part.text), .style = class_of(part.style)});
         }
-    }
-    if (!command_line_.is_scrolled()) {
-        // The caret is a cell with a background, after the prompt and the typed text.
-        rows_.back().push_back({.text = " ", .style = "caret"});
     }
 }
 
