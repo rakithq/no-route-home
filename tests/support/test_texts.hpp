@@ -14,7 +14,7 @@
 namespace no_route_home::test {
 
 [[nodiscard]] inline std::string read_file(const std::string& path) {
-    std::ifstream file(path, std::ios::binary);
+    const std::ifstream file(path, std::ios::binary);
     std::ostringstream content;
     content << file.rdbuf();
     return std::move(content).str();
