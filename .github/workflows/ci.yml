@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  # A feature branch gets its checks from its pull request (a draft is enough),
+  # so that each commit runs once.
+  push:
+    branches: [develop, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/develop' && github.ref != 'refs/heads/main' }}
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux GCC (sanitizers)
+            os: ubuntu-24.04
+            cc: gcc-14
+            cxx: g++-14
+            preset: ci-sanitize
+          # This job also runs clang-tidy.
+          - name: Linux Clang (sanitizers, clang-tidy)
+            os: ubuntu-24.04
+            cc: clang-19
+            cxx: clang++-19
+            preset: ci-sanitize
+            clang-tidy: true
+          - name: Linux GCC (release)
+            os: ubuntu-24.04
+            cc: gcc-14
+            cxx: g++-14
+            preset: ci-release
+          - name: Windows MSVC (address sanitizer)
+            os: windows-2025
+            cc: cl
+            cxx: cl
+            preset: ci-sanitize-msvc
+          - name: Windows MSVC (release)
+            os: windows-2025
+            cc: cl
+            cxx: cl
+            preset: ci-release
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Ninja and the compiler (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        run: |
+          missing=""
+          command -v ninja >/dev/null || missing="$missing ninja-build"
+          command -v "$CC" >/dev/null || missing="$missing $CC"
+          if [ -n "$missing" ]; then sh scripts/install-packages.sh $missing; fi
+
+      - name: Set up MSVC environment (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "Visual Studio with C++ tools not found" }
+          $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvars64.bat"
+          cmd /c "`"$vcvars`" >nul && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$') { "$($matches[1])=$($matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
+          }
+
+      - name: Configure, build and test
+        run: cmake --workflow --preset ${{ matrix.preset }}
+
+      - name: Install clang-tidy
+        if: matrix.clang-tidy
+        run: |
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install --quiet -r scripts/tools-requirements.txt
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+
+      - name: clang-tidy
+        if: matrix.clang-tidy
+        run: sh scripts/run-clang-tidy.sh build/${{ matrix.preset }}
+
+  format:
+    name: Format (clang-format)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install clang-format
+        run: |
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install --quiet -r scripts/tools-requirements.txt
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+
+      - name: Check format
+        run: sh scripts/check-format.sh

@@ -1,0 +1,22 @@
+# clang-tidy configuration for test code: the configuration of the root
+# folder, with checks turned off that fight test code. Each one has its reason.
+InheritParentConfig: true
+Checks:
+  # Expected values in tests are literals by intent: they are the independent
+  # source of truth.
+  - '-cppcoreguidelines-avoid-magic-numbers'
+  - '-readability-magic-numbers'
+  # TEST_CASE must be a macro. It registers each test case in a static object
+  # that the runner changes, so the object cannot be const or in an anonymous
+  # namespace.
+  - '-cppcoreguidelines-macro-usage'
+  - '-cppcoreguidelines-avoid-non-const-global-variables'
+  - '-misc-use-anonymous-namespace'
+  # REQUIRE is a statement macro, and do { ... } while (false) is the safe form
+  # for one.
+  - '-cppcoreguidelines-avoid-do-while'
+  # The test runner is shared with the Rakit libraries. It reads the command line
+  # as main gets it, and it prints with printf.
+  - '-cppcoreguidelines-pro-bounds-pointer-arithmetic'
+  - '-cppcoreguidelines-pro-type-vararg'
+  - '-modernize-use-std-print'
