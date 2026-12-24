@@ -519,7 +519,9 @@ TEST_CASE("10,000 random lines do not stop the game, and no line has too many pa
         const Reading reading = game.read();
         for (const Line& output : reading.new_lines) {
             most_parts = std::max(most_parts, output.size());
-            answers += output.front().style == Style::normal ? 1 : 0;
+            if (output.front().style == Style::normal) {
+                ++answers;
+            }
         }
     }
     CHECK(most_parts <= max_parts);
