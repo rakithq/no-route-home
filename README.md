@@ -85,6 +85,8 @@ tasks
 wait
 ```
 
+![A scan and a copy run in the background, first gives the copy more speed, and wait moves the time to the end of each task](docs/images/tasks.gif)
+
 All tasks share the speed of the laptop. `first 2` gives task 2 three parts of it, and each
 other task one part. `wait` moves the time forward until a task finishes, and `wait 30` by
 30 seconds at most. `disconnect` stops each copy that runs.
