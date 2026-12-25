@@ -3,6 +3,7 @@
 #include "sim/mission.hpp"
 #include "sim/output.hpp"
 #include "sim/simulation.hpp"
+#include "test_depot.hpp"
 #include "test_game.hpp"
 
 #include <algorithm>
@@ -20,97 +21,6 @@
 using namespace no_route_home::sim;
 using namespace no_route_home::test;
 using namespace std::chrono_literals;
-
-namespace {
-
-// The laptop has the address 192.0.2.1. On the depot, guest can read /pub and the
-// logs, and mia can also delete the logs.
-Mission mission_with_depot() {
-    Mission mission = small_mission();
-    mission.laptop.root.folders[0].folders[0].folders.push_back(
-        {.name = "loot", .folders = {}, .files = {}});
-    const Folder pub{
-        .name = "pub",
-        .folders = {{.name = "old", .folders = {}, .files = {}}},
-        .files =
-            {
-                {.name = "list.txt", .content = "nails\nrope\n"},
-                {.name = "photo.dat", .content = Kilobytes{250}},
-            },
-    };
-    const Folder mia{
-        .name = "mia",
-        .folders = {},
-        .files = {{.name = "letter.txt", .content = "hello\n"}},
-    };
-    mission.others.push_back({
-        .name = "depot",
-        .address = "192.0.2.20",
-        .root =
-            {
-                .name = "",
-                .folders =
-                    {
-                        pub,
-                        {.name = "home", .folders = {mia}, .files = {}},
-                        {.name = "log", .folders = {}, .files = {}},
-                    },
-                .files = {},
-            },
-        .users =
-            {
-                {
-                    .name = "guest",
-                    .home = "/pub",
-                    .can_read = {"/pub", "/log"},
-                    .can_write = {},
-                },
-                {
-                    .name = "mia",
-                    .home = "/home/mia",
-                    .can_read = {"/"},
-                    .can_write = {"/home/mia", "/log"},
-                    .password = "tin roof",
-                },
-            },
-        .services =
-            {
-                {.port = 80, .name = "leaflet", .version = "1.0", .access = Access::open},
-                {.port = 21, .name = "ferry", .version = "2.1", .access = Access::weak},
-                {.port = 2210, .name = "bolt", .version = "4", .access = Access::login},
-            },
-        .log_folder = "/log",
-    });
-    mission.others.push_back({
-        .name = "shed",
-        .address = "192.0.2.30",
-        .root = {.name = "", .folders = {}, .files = {}},
-        .users = {},
-        .services = {},
-    });
-    // 3 March 2005, 23:40.
-    mission.start = std::chrono::local_days{std::chrono::year{2005} / 3 / 3} + 23h + 40min;
-    return mission;
-}
-
-Simulation start_with_depot() {
-    return start(mission_with_depot());
-}
-
-// The output of a slow command after this time, without the line itself.
-std::string slow_answer(Simulation& game, std::string_view line, std::chrono::milliseconds time) {
-    game.run(line);
-    game.advance(time);
-    const std::vector<Line> lines = game.read().new_lines;
-    return lines.empty() ? "no line" : show(std::span(lines).subspan(1));
-}
-
-constexpr std::string_view depot_ports = "d[PORT   SERVICE   VERSION   ]d[WAY IN]/"
-                                         "n[80     leaflet   1.0       ]n[open]/"
-                                         "n[21     ferry     2.1       ]w[weak guest]/"
-                                         "n[2210   bolt      4         ]d[login]/";
-
-} // namespace
 
 TEST_CASE("scan needs 8 seconds, and then shows the ports with service, version and way in") {
     Simulation game = start_with_depot();
@@ -511,8 +421,26 @@ TEST_CASE("a game that moves to a different place keeps its connection and its s
     CHECK(answer(second, "ls loot") == "n[list.txt]/");
 }
 
-TEST_CASE("10,000 random lines with slow commands do not stop the game") {
-    const std::vector<std::string_view> pieces{
+namespace {
+
+struct RandomEntry {
+    std::string line;
+    std::chrono::milliseconds pause;
+};
+
+RandomEntry random_entry(std::mt19937& random) {
+    // A disconnect often comes while a copy runs. These two lines are correct only with no
+    // more words.
+    switch (random() % 8) {
+    case 0:
+        return {.line = "disconnect", .pause = std::chrono::milliseconds{random() % 500}};
+    case 1:
+        return {.line = "get photo.dat &", .pause = std::chrono::milliseconds{random() % 500}};
+    default:
+        break;
+    }
+    // A line starts with one of these.
+    const std::vector<std::string_view> starts{
         "scan ",
         "connect ",
         "disconnect",
@@ -523,34 +451,44 @@ TEST_CASE("10,000 random lines with slow commands do not stop the game") {
         "cat ",
         "rm ",
         "cd ",
-        "192.0.2.20",
-        "192.0.2.30 ",
-        "21 ",
-        "80 ",
-        "2210 ",
-        "-u ",
-        "guest ",
-        "mia ",
-        "-p ",
-        "\"tin roof\" ",
-        "list.txt",
-        "/log",
-        " | grep ",
-        "photo.dat",
+        "first 1",
+        "tasks",
+        "wait 1",
+        "wait ",
+        "scan 192.0.2.30 &",
     };
+    const std::vector<std::string_view> more{
+        " &",   "192.0.2.20", "192.0.2.30 ", "21 ", "80 ",           "2210 ",
+        "-u ",  "guest ",     "mia ",        "-p ", "\"tin roof\" ", "list.txt",
+        "/log", " | grep ",   "photo.dat",
+    };
+    std::string line(starts[random() % starts.size()]);
+    for (std::size_t left = random() % 5; left > 0; --left) {
+        const std::size_t piece = random() % (starts.size() + more.size());
+        line += piece < starts.size() ? starts[piece] : more[piece - starts.size()];
+    }
+    return {.line = std::move(line), .pause = std::chrono::milliseconds{random() % 6000}};
+}
+
+} // namespace
+
+TEST_CASE("10,000 random lines with slow commands do not stop the game") {
     // NOLINTNEXTLINE(bugprone-random-generator-seed): each run needs the same numbers.
     std::mt19937 random(2005);
     Simulation game = start_with_depot();
     std::size_t most_parts = 0;
     int connections = 0;
     int copies = 0;
+    int finished = 0;
+    int stopped = 0;
     for (int count = 0; count < 10'000; ++count) {
-        std::string line(pieces[random() % 10]);
-        for (std::size_t left = random() % 5; left > 0; --left) {
-            line += pieces[random() % pieces.size()];
+        // A new game after each 50 lines, because the tasks become too many.
+        if (count % 50 == 0) {
+            game = start_with_depot();
         }
-        game.run(line);
-        game.advance(std::chrono::milliseconds{random() % 4000});
+        const RandomEntry entry = random_entry(random);
+        game.run(entry.line);
+        game.advance(entry.pause);
         if (random() % 8 == 0) {
             game.stop();
         }
@@ -563,10 +501,14 @@ TEST_CASE("10,000 random lines with slow commands do not stop the game") {
         const std::string text = show(reading.new_lines);
         connections += text.contains(" is on ") ? 1 : 0;
         copies += text.contains("n[got ") ? 1 : 0;
+        finished += text.contains(" finished: ") ? 1 : 0;
+        stopped += text.contains(" stopped: ") ? 1 : 0;
     }
     CHECK(most_parts <= max_parts);
     CHECK(connections > 50);
     CHECK(copies > 10);
+    CHECK(finished > 50);
+    CHECK(stopped > 5);
 }
 
 TEST_CASE("during a connection, Tab gives the names on the other computer") {

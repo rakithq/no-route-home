@@ -15,6 +15,7 @@
 #include <format>
 #include <iterator>
 #include <optional>
+#include <ratio>
 #include <span>
 #include <string>
 #include <string_view>
@@ -36,6 +37,18 @@ constexpr std::chrono::milliseconds step_length{10};
 constexpr std::uint64_t units_of_second = 100;
 constexpr std::uint64_t units_of_step = units_of_second * step_length / std::chrono::seconds{1};
 static_assert(units_of_step > 0);
+
+// Tasks share the speed, so they count their work in small parts of a unit. All numbers
+// from 1 to 16 divide this one, so that equal tasks with up to 16 shares finish in the
+// same step.
+constexpr std::uint64_t parts_of_unit = 720'720;
+constexpr std::uint64_t parts_of_step = units_of_step * parts_of_unit;
+
+// The shares of the speed after `first`. All other tasks have one.
+constexpr std::uint64_t shares_of_first = 3;
+
+// The longest time for `wait`.
+constexpr std::chrono::seconds longest_wait{3600};
 
 std::vector<Line> split_lines(std::string_view text) {
     std::vector<Line> lines;
@@ -75,6 +88,14 @@ std::string common_start(const std::vector<std::string>& names) {
     return first.substr(0, size);
 }
 
+// The time in seconds, for example "7.3". It is rounded up, so that a task that runs
+// never shows 0.0.
+std::string seconds_of(std::chrono::milliseconds time) {
+    using Tenths = std::chrono::duration<std::int64_t, std::deci>;
+    const std::int64_t tenths = std::chrono::ceil<Tenths>(time).count();
+    return std::format("{}.{}", tenths / std::deci::den, tenths % std::deci::den);
+}
+
 // What Tab can complete.
 enum class NameKind : std::uint8_t { none, commands, folders, files_and_folders };
 
@@ -89,6 +110,10 @@ struct Simulation::Command {
     Result<SlowWork> (Simulation::*start)(const Call& call) = nullptr;
     // The command can be before |.
     bool can_write_into_pipe = true;
+    // The command can have & at the end of its line.
+    bool can_run_in_background = true;
+    // A disconnect stops the command.
+    bool needs_connection = false;
     // The names that its last value can have.
     NameKind name_kind = NameKind::none;
     // One line each: how to write it, what it does, and what else to know.
@@ -182,6 +207,7 @@ std::span<const Simulation::Command> Simulation::commands() noexcept {
             .max_values = 6,
             .start = &Simulation::connect,
             .can_write_into_pipe = false,
+            .can_run_in_background = false,
             .usage = Key{"connect.usage"},
             .help = Key{"connect.help"},
             .more = Key{"connect.more"},
@@ -203,11 +229,42 @@ std::span<const Simulation::Command> Simulation::commands() noexcept {
             .max_values = 1,
             .start = &Simulation::get,
             .can_write_into_pipe = false,
+            .needs_connection = true,
             .name_kind = NameKind::files_and_folders,
             .usage = Key{"get.usage"},
             .help = Key{"get.help"},
             .more = Key{"get.more"},
             .example = "get readme.txt",
+        },
+        Command{
+            .name = "tasks",
+            .min_values = 0,
+            .max_values = 0,
+            .run = &Simulation::tasks,
+            .usage = Key{"tasks.usage"},
+            .help = Key{"tasks.help"},
+            .more = Key{"tasks.more"},
+            .example = "tasks",
+        },
+        Command{
+            .name = "first",
+            .min_values = 1,
+            .max_values = 1,
+            .run = &Simulation::first,
+            .usage = Key{"first.usage"},
+            .help = Key{"first.help"},
+            .more = Key{"first.more"},
+            .example = "first 2",
+        },
+        Command{
+            .name = "wait",
+            .min_values = 0,
+            .max_values = 1,
+            .run = &Simulation::wait,
+            .usage = Key{"wait.usage"},
+            .help = Key{"wait.help"},
+            .more = Key{"wait.more"},
+            .example = "wait 30",
         },
         Command{
             .name = "clear",
@@ -228,24 +285,24 @@ Simulation::Simulation(Mission mission, Texts texts)
       folder_(mission_.laptop.users.front().home) {}
 
 void Simulation::run(std::string_view line) {
-    if (foreground_) {
+    if (foreground() != nullptr) {
         return;
     }
     Line typed = prompt();
     typed.push_back({.text = std::string(line), .style = Style::command});
     new_lines_.push_back(std::move(typed));
 
-    Result<std::vector<Call>> calls = read_line(line);
-    if (!calls) {
-        warn(std::move(calls.error()));
+    Result<Order> order = read_line(line);
+    if (!order) {
+        warn(std::move(order.error()));
         return;
     }
-    if (calls->empty()) {
+    if (order->calls.empty()) {
         return;
     }
-    const Call& first = calls->front();
+    const Call& first = order->calls.front();
     if (first.command->start == nullptr) {
-        finish_line(*calls, (this->*first.command->run)(first, {}));
+        finish_line(order->calls, (this->*first.command->run)(first, {}));
         return;
     }
     Result<SlowWork> slow_work = (this->*first.command->start)(first);
@@ -253,7 +310,16 @@ void Simulation::run(std::string_view line) {
         warn(std::move(slow_work.error()));
         return;
     }
-    foreground_ = Task{.calls = std::move(*calls), .slow_work = std::move(*slow_work), .done = 0};
+    line.remove_prefix(line.find_first_not_of(' '));
+    const Task& task = tasks_.emplace_back(Task{
+        .number = order->background ? ++last_number_ : 0,
+        .line = std::string(line.substr(0, line.find_last_not_of(" &") + 1)),
+        .calls = std::move(order->calls),
+        .slow_work = std::move(*slow_work),
+    });
+    if (order->background) {
+        new_lines_.push_back(task_line(Key{"task.started"}, task));
+    }
 }
 
 void Simulation::finish_line(std::span<const Call> calls, Result<Lines> output) {
@@ -270,20 +336,21 @@ void Simulation::finish_line(std::span<const Call> calls, Result<Lines> output) 
 }
 
 void Simulation::stop() {
-    if (!foreground_) {
+    const Task* const task = foreground();
+    if (task == nullptr) {
         return;
     }
-    const std::string_view name = foreground_->calls.front().command->name;
+    const std::string_view name = task->calls.front().command->name;
     new_lines_.push_back(
         line_of(texts_.get(Key{"task.stopped"}, {{.place = "command", .text = name}}), Style::dim));
-    foreground_.reset();
+    tasks_.pop_back();
 }
 
 Reading Simulation::read() {
     return {
         .cleared = std::exchange(cleared_, false),
         .new_lines = std::exchange(new_lines_, {}),
-        .prompt = foreground_ ? Line{} : prompt(),
+        .prompt = foreground() != nullptr ? Line{} : prompt(),
         .progress = progress(),
         .now = now(),
     };
@@ -291,43 +358,88 @@ Reading Simulation::read() {
 
 void Simulation::advance(std::chrono::milliseconds time) {
     for (rest_ += time; rest_ >= step_length; rest_ -= step_length) {
-        time_ += step_length;
         step();
     }
 }
 
-void Simulation::step() {
-    if (!foreground_) {
-        return;
+bool Simulation::step() {
+    time_ += step_length;
+    const std::uint64_t shares = all_shares();
+    for (Task& task : tasks_) {
+        task.done += speed_of(task, shares);
     }
-    foreground_->done += units_of_step;
-    if (foreground_->done >= foreground_->slow_work.units) {
-        const Task task = std::move(*foreground_);
-        foreground_.reset();
+    const auto runs = [](const Task& task) { return task.done < work_of(task); };
+    if (std::ranges::all_of(tasks_, runs)) {
+        return false;
+    }
+    const auto end = std::ranges::stable_partition(tasks_, runs);
+    const std::vector<Task> finished(std::move_iterator(end.begin()),
+                                     std::move_iterator(end.end()));
+    tasks_.erase(end.begin(), end.end());
+    for (const Task& task : finished) {
+        if (task.number > 0) {
+            new_lines_.push_back(task_line(Key{"task.finished"}, task));
+        }
         finish_line(task.calls, task.slow_work.finish(*this));
     }
+    return true;
+}
+
+std::uint64_t Simulation::work_of(const Task& task) noexcept {
+    return task.slow_work.units * parts_of_unit;
+}
+
+bool Simulation::needs_connection(const Task& task) noexcept {
+    return task.calls.front().command->needs_connection;
+}
+
+std::uint64_t Simulation::all_shares() const {
+    std::uint64_t shares = 0;
+    for (const Task& task : tasks_) {
+        shares += task.shares;
+    }
+    return shares;
+}
+
+std::uint64_t Simulation::speed_of(const Task& task, std::uint64_t all_shares) const {
+    const std::uint64_t speed = parts_of_step / all_shares * task.shares;
+    // The rest of the division goes to the task with the lowest number.
+    return &task == &tasks_.front() ? speed + (parts_of_step % all_shares) : speed;
+}
+
+const Simulation::Task* Simulation::foreground() const noexcept {
+    return tasks_.empty() || tasks_.back().number > 0 ? nullptr : &tasks_.back();
+}
+
+Line Simulation::task_line(Key key, const Task& task) const {
+    std::string text = texts_.get(key, {
+                                           {.place = "number", .text = std::to_string(task.number)},
+                                           {.place = "line", .text = task.line},
+                                       });
+    return line_of(std::move(text), Style::dim);
 }
 
 std::chrono::local_seconds Simulation::now() const {
     return mission_.start + std::chrono::floor<std::chrono::seconds>(time_);
 }
 
-Simulation::Result<std::vector<Simulation::Call>>
-Simulation::read_line(std::string_view line) const {
-    std::expected<std::vector<Words>, ParseError> commands = parse(line);
-    if (!commands) {
-        switch (commands.error().kind) {
+Simulation::Result<Simulation::Order> Simulation::read_line(std::string_view line) const {
+    std::expected<ParsedLine, ParseError> parsed = parse(line);
+    if (!parsed) {
+        switch (parsed.error().kind) {
         case ParseError::Kind::unknown_sign:
             return std::unexpected(texts_.get(
-                Key{"shell.sign"}, {{.place = "sign", .text = {&commands.error().sign, 1}}}));
+                Key{"shell.sign"}, {{.place = "sign", .text = {&parsed.error().sign, 1}}}));
         case ParseError::Kind::open_quote:
             return std::unexpected(texts_.get(Key{"shell.open_quote"}));
         case ParseError::Kind::empty_command:
             return std::unexpected(texts_.get(Key{"shell.empty_command"}));
+        case ParseError::Kind::not_at_end:
+            return std::unexpected(texts_.get(Key{"shell.not_at_end"}));
         }
     }
     std::vector<Call> calls;
-    for (Words& words : *commands) {
+    for (Words& words : parsed->commands) {
         Result<Call> call = read_command(std::move(words), !calls.empty());
         if (!call) {
             return std::unexpected(std::move(call.error()));
@@ -342,7 +454,12 @@ Simulation::read_line(std::string_view line) const {
         }
         calls.push_back(std::move(*call));
     }
-    return calls;
+    if (parsed->background && !calls.front().command->can_run_in_background) {
+        return std::unexpected(
+            texts_.get(Key{"task.not_in_background"},
+                       {{.place = "command", .text = calls.front().command->name}}));
+    }
+    return Order{.calls = std::move(calls), .background = parsed->background};
 }
 
 Simulation::Result<const Simulation::Command*>
@@ -556,6 +673,85 @@ Simulation::Result<Simulation::Lines> Simulation::clear(const Call& /*call*/,
     return {};
 }
 
+Simulation::Result<Simulation::Lines> Simulation::tasks(const Call& /*call*/,
+                                                        const Lines& /*input*/) {
+    if (tasks_.empty()) {
+        return Lines{line_of(texts_.get(Key{"task.none"}), Style::dim)};
+    }
+    struct Row {
+        std::string number;
+        std::string progress;
+    };
+    std::vector<Row> rows;
+    std::size_t number = 0;
+    std::size_t progress = 0;
+    for (const Task& task : tasks_) {
+        const Row& row = rows.emplace_back(
+            Row{.number = std::format("[{}]", task.number), .progress = progress_of(task)});
+        number = std::max(number, row.number.size());
+        progress = std::max(progress, row.progress.size());
+    }
+    Lines lines;
+    for (std::size_t index = 0; index < rows.size(); ++index) {
+        lines.push_back({
+            {.text = std::format("{:<{}}   ", rows[index].number, number), .style = Style::normal},
+            {.text = std::format("{:<{}}   ", rows[index].progress, progress), .style = Style::dim},
+            {.text = tasks_[index].line, .style = Style::command},
+        });
+    }
+    return lines;
+}
+
+Simulation::Result<Simulation::Lines> Simulation::first(const Call& call, const Lines& /*input*/) {
+    const std::string& word = call.values.front();
+    const std::optional<std::uint32_t> number = read_number(word);
+    const auto found =
+        std::ranges::find_if(tasks_, [&number](const Task& task) { return task.number == number; });
+    if (found == tasks_.end()) {
+        return std::unexpected(
+            texts_.get(Key{"first.no_task"}, {
+                                                 {.place = "command", .text = call.command->name},
+                                                 {.place = "number", .text = word},
+                                             }));
+    }
+    for (Task& task : tasks_) {
+        task.shares = 1;
+    }
+    found->shares = shares_of_first;
+    return Lines{task_line(Key{"first.done"}, *found)};
+}
+
+Simulation::Result<Simulation::Lines> Simulation::wait(const Call& call, const Lines& /*input*/) {
+    const std::chrono::milliseconds start = time_;
+    if (call.values.empty()) {
+        if (tasks_.empty()) {
+            return std::unexpected(texts_.get(Key{"wait.no_task"},
+                                              {{.place = "command", .text = call.command->name}}));
+        }
+        while (!step()) {
+        }
+    } else {
+        const std::string& word = call.values.front();
+        const std::chrono::seconds time{read_number(word).value_or(0)};
+        if (time < std::chrono::seconds{1} || time > longest_wait) {
+            return std::unexpected(
+                texts_.get(Key{"wait.not_a_time"},
+                           {
+                               {.place = "command", .text = call.command->name},
+                               {.place = "word", .text = word},
+                               {.place = "most", .text = std::to_string(longest_wait.count())},
+                           }));
+        }
+        while (time_ < start + time && !step()) {
+        }
+    }
+    return Lines{
+        line_of(
+            texts_.get(Key{"wait.done"}, {{.place = "seconds", .text = seconds_of(time_ - start)}}),
+            Style::dim),
+    };
+}
+
 Simulation::Result<Place> Simulation::find(const Call& call, std::string_view path) const {
     const auto message = [&](PathError error) {
         switch (error) {
@@ -663,34 +859,35 @@ Line Simulation::prompt() const {
 }
 
 Line Simulation::progress() const {
-    if (!foreground_) {
+    const Task* const task = foreground();
+    if (task == nullptr) {
         return {};
     }
-    constexpr std::uint64_t percent = 100;
     constexpr std::uint64_t bar_length = 40;
-    constexpr std::uint64_t tenths_of_second = 10;
-    const std::uint64_t work = foreground_->slow_work.units;
-    const std::uint64_t done = foreground_->done;
-    const auto bar = static_cast<std::size_t>(done * bar_length / work);
-    // Rounded up, so that a task that runs never shows 0.0.
-    const std::uint64_t left =
-        (((work - done) * tenths_of_second) + units_of_second - 1) / units_of_second;
-    const std::string numbers = texts_.get(
-        Key{"task.progress"},
-        {
-            {.place = "percent", .text = std::to_string(done * percent / work)},
-            {
-                .place = "seconds",
-                .text = std::format("{}.{}", left / tenths_of_second, left % tenths_of_second),
-            },
-        });
+    const std::uint64_t work = work_of(*task);
+    const auto bar = static_cast<std::size_t>(task->done * bar_length / work);
     return {
         {
             .text = std::format("[{:.<{}}] ", std::string(bar, '#'), bar_length),
             .style = Style::normal,
         },
-        {.text = numbers, .style = Style::dim},
+        {.text = progress_of(*task), .style = Style::dim},
     };
+}
+
+std::string Simulation::progress_of(const Task& task) const {
+    constexpr std::uint64_t percent = 100;
+    const std::uint64_t work = work_of(task);
+    const std::uint64_t speed = speed_of(task, all_shares());
+    const std::uint64_t steps = (work - task.done + speed - 1) / speed;
+    return texts_.get(Key{"task.progress"},
+                      {
+                          {.place = "percent", .text = std::to_string(task.done * percent / work)},
+                          {
+                              .place = "seconds",
+                              .text = seconds_of(static_cast<std::int64_t>(steps) * step_length),
+                          },
+                      });
 }
 
 void Simulation::warn(std::string message) {

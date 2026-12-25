@@ -8,7 +8,7 @@ scripts, and get out before the trace finds you.**
 > **Status: the start.** There is no mission to play yet. The program opens a window
 > with a shell, where you can go through the files of your laptop, read them, search
 > in them and delete them. You can also scan a practice computer, connect to it and copy
-> a file. The [spec of the first milestone](docs/specs/m1-first-trace.md) tells what comes next.
+> files, also in the background. The [spec of the first milestone](docs/specs/m1-first-trace.md) tells what comes next.
 
 The game is not a tool for real attacks. All computers in it are fake, and it
 has no network code at all. A test checks this
@@ -59,7 +59,7 @@ the game.
 | Up, Down | Show the last 200 commands |
 | Tab | Completes a command, a file or a folder. When there is more than one name, a second Tab lists them |
 | Page Up, Page Down, mouse wheel | Show older output and go back. The shell keeps 2,000 lines |
-| Ctrl+C | Stops a slow command |
+| Ctrl+C | Stops a slow command, but not the tasks in the background |
 | F11 | Changes to the full screen and back |
 
 ![The player completes a file name with Tab, changes an old command, and reads older output during a scan](docs/images/command-line.gif)
@@ -74,7 +74,22 @@ disconnect
 ls loot
 ```
 
-These commands need game time, which runs as fast as real time.
+These commands need game time, which runs as fast as real time. With `&` at the end of the
+line, a scan or a copy runs in the background, and you can type the next command at once:
+
+```text
+scan 192.0.2.10 &
+scan 192.0.2.10 | grep weak &
+first 2
+tasks
+wait
+```
+
+![A scan and a copy run in the background, first gives the copy more speed, and wait moves the time to the end of each task](docs/images/tasks.gif)
+
+All tasks share the speed of the laptop. `first 2` gives task 2 three parts of it, and each
+other task one part. `wait` moves the time forward until a task finishes, and `wait 30` by
+30 seconds at most. `disconnect` stops each copy that runs.
 [An ADR](docs/adr/0002-fixed-steps-and-whole-numbers.md) tells how the game counts the
 time.
 

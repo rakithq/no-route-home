@@ -102,6 +102,33 @@ TEST_CASE(
     CHECK(test.rows()[6].contains("loot/"));
 }
 
+TEST_CASE("a task in the background leaves the prompt free, and its output comes above it") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    test.run("scan 192.0.2.10 | grep ferry &");
+    test.run("tasks");
+    test.screen->type("ca");
+    test.pass(8s);
+    REQUIRE(test.update());
+    const std::vector<std::string> rows = test.rows();
+    REQUIRE(rows.size() == 7);
+    CHECK(rows[1] == "[1] started: scan 192.0.2.10 | grep ferry");
+    CHECK(rows[3] == "[1]   0 %, 8.0 s left   scan 192.0.2.10 | grep ferry");
+    CHECK(rows[4] == "[1] finished: scan 192.0.2.10 | grep ferry");
+    CHECK(rows[5].starts_with("21 "));
+    CHECK(rows[6] == "kite@laptop:~$ ca ");
+    CHECK(test.problems.empty());
+}
+
+TEST_CASE("wait moves the clock in the top bar") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    test.run("wait 90");
+    REQUIRE(test.update());
+    CHECK(test.text_of(test.find_all("#clock")[0]) == "Thu 3 Mar 2005, 23:41");
+    CHECK(test.rows()[1] == "Waited 90.0 s");
+}
+
 TEST_CASE("Ctrl+C stops the slow command, and the typed text stays") {
     const TestScreen test;
     REQUIRE(test.screen != nullptr);
@@ -212,14 +239,18 @@ TEST_CASE("each line of the help fits in one row of the panel") {
              "connect",
              "disconnect",
              "get",
+             "tasks",
+             "first",
+             "wait",
              "clear",
          }) {
         const TestScreen test;
         REQUIRE(test.screen != nullptr);
         test.run("help " + std::string(command));
         REQUIRE(test.update());
-        // The typed line, the help and the prompt.
-        CHECK(test.rows().size() == (command.empty() ? 1 + 12 + 1 : 1 + 4 + 1));
+        // The typed line, the help and the prompt. The panel has 17 rows.
+        CHECK(test.rows().size() == (command.empty() ? 1 + 15 + 1 : 1 + 4 + 1));
+        CHECK(test.rows().front().starts_with("kite@laptop:~$ help"));
         CHECK(test.problems.empty());
     }
 }

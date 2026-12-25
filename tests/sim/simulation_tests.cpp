@@ -223,7 +223,7 @@ TEST_CASE("double quotes with no end give a warning") {
 
 TEST_CASE("each sign that the shell does not have gives a warning with its name") {
     Simulation game = start();
-    for (const char sign : std::string_view("*?[]{}()<>;&$`'\\!#")) {
+    for (const char sign : std::string_view("*?[]{}()<>;$`'\\!#")) {
         const std::string name(1, sign);
         const std::string warning = "w[no sign " + name + "]/";
         CHECK(answer(game, "ls " + name) == warning);
@@ -317,6 +317,9 @@ TEST_CASE("help lists each command in one line, and tells how to learn more") {
                                   "c[connect      ]n[connect.help]/"
                                   "c[disconnect   ]n[disconnect.help]/"
                                   "c[get          ]n[get.help]/"
+                                  "c[tasks        ]n[tasks.help]/"
+                                  "c[first        ]n[first.help]/"
+                                  "c[wait         ]n[wait.help]/"
                                   "c[clear        ]n[clear.help]/"
                                   "d[More with ]c[help ls]/");
 }

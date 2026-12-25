@@ -52,5 +52,8 @@ lose a mission because of this.
   milliseconds shorter or longer.
 - When frames are longer than 250 milliseconds, the game runs slower than the real time.
   This is also true while the player moves the window on Windows.
-- When two tasks share the speed of the laptop, one unit for each step is too large. The
-  units then need smaller parts, which are also whole numbers.
+- When two tasks share the speed of the laptop, one unit for each step is too large. A
+  task thus counts its work in small parts of a unit, which are also whole numbers. A unit
+  has 720,720 parts, because all numbers from 1 to 16 divide it: equal tasks then finish in
+  the same step. A task has one share of the speed, and three after `first`. With more than
+  16 shares, the rest of the division goes to the task with the lowest number.

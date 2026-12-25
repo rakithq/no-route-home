@@ -15,6 +15,8 @@ The words of the game. Code, tests and documents use each word only with this me
 | **caret** | The place in the command line where the next typed character goes. |
 | **old command** | A line that the player entered before. The command line keeps the last 200. |
 | **task** | The work of a slow command: `scan`, `connect` or `get`. It takes game time, and all tasks share the speed of the laptop. |
+| **background** | A task in the background leaves the prompt free. It has a number, and its line ends with `&`. |
+| **share** | A part of the speed of the laptop. Each task has one share. After `first`, one task has three. |
 | **step** | 10 milliseconds of game time. All that needs time moves in full steps. |
 | **connection** | An open way from the laptop to one other computer. Only one can be open at a time. |
 | **port** | A number on a computer. The player connects to one port, and the service that waits there opens the way in. |

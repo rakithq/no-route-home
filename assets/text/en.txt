@@ -6,13 +6,26 @@ shell.extra_word = {command}: too many words, remove "{word}"
 shell.missing_word = {command}: a word is missing. Write it like this: {usage}
 shell.sign = The shell does not have the sign {sign} yet. Double quotes make it text
 shell.open_quote = The second double quote is missing
-shell.empty_command = A command is missing before or after |
+shell.empty_command = A command is missing before or after |, or before &
+shell.not_at_end = The sign & can only be at the end of the line. Double quotes make it text
 shell.no_input = {command}: this command cannot be after |, only {reader} can
 shell.no_pipe = {command}: this command cannot be before |
+task.not_in_background = {command}: this command cannot run in the background, remove &
 
 # The end of the row with the progress of a slow command, and its end with Ctrl+C.
 task.progress = {percent} %, {seconds} s left
 task.stopped = {command}: stopped
+# A task in the background: its number, and the line that the player typed.
+task.started = [{number}] started: {line}
+task.finished = [{number}] finished: {line}
+task.none = No task runs in the background
+first.done = [{number}] has the most speed: {line}
+first.no_task = {command}: no task has the number {number}
+wait.done = Waited {seconds} s
+wait.not_a_time = {command}: "{word}" is not a whole number of seconds from 1 to {most}
+wait.no_task = {command}: no task runs, so type a number of seconds
+# The connection closed, so this copy stopped.
+task.stopped_too = [{number}] stopped: {line}
 
 file.missing = {command}: "{file}" does not exist
 file.not_a_folder = {command}: "{file}" is a file, not a folder
@@ -69,16 +82,25 @@ rm.help = Deletes a file
 rm.more = It deletes one file, not a folder. You cannot get it back.
 scan.usage = {command} address
 scan.help = Shows the ports of a computer, and the way in
-scan.more = It needs some seconds. Ctrl+C stops it.
+scan.more = It needs some seconds. Ctrl+C stops it, but not with &.
 connect.usage = {command} address port [-u user] [-p password]
 connect.help = Opens a connection to a port of a computer
 connect.more = You then work on that computer. An open port needs no login.
 disconnect.usage = {command}
 disconnect.help = Closes the connection
-disconnect.more = It needs no time. You are then back on the laptop.
+disconnect.more = It needs no time. It also stops each copy that runs.
 get.usage = {command} file
 get.help = Copies a file from the connected computer to ~/loot
-get.more = A large file needs more time. Ctrl+C stops the copy.
+get.more = A large file needs time. Ctrl+C stops it, but not with &.
+tasks.usage = {command}
+tasks.help = Lists the tasks in the background
+tasks.more = A scan or a get with & at its end is a task in the background.
+first.usage = {command} number
+first.help = Gives one task the most speed
+first.more = It gets three parts of the speed, and each other task gets one.
+wait.usage = {command} [seconds]
+wait.help = Moves the time forward
+wait.more = It stops when a task finishes. With no number, it waits for one.
 clear.usage = {command}
 clear.help = Clears the screen
 clear.more = Your files and your folder stay as they are.
