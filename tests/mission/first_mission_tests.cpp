@@ -126,7 +126,9 @@ class Player {
   private:
     std::vector<std::string> read() {
         last_ = game_.read();
-        return last_.new_lines | std::views::transform(text_of) | std::ranges::to<std::vector>();
+        std::vector<std::string> lines;
+        std::ranges::transform(last_.new_lines, std::back_inserter(lines), text_of);
+        return lines;
     }
 
     std::vector<std::string> problems_;
