@@ -379,9 +379,9 @@ void Simulation::advance(std::chrono::milliseconds time) {
 bool Simulation::step() {
     time_ += step_length;
     // A connection that opens in this step was not open during it.
-    const Computer* const connected = connection_ ? connection_->computer : nullptr;
+    Trace* const trace = connection_ ? trace_of(*connection_->computer) : nullptr;
     const bool finished = finish_tasks();
-    return (connected != nullptr && move_trace(*connected)) || finished;
+    return (trace != nullptr && move_trace(*trace)) || finished;
 }
 
 bool Simulation::finish_tasks() {

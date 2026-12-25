@@ -30,8 +30,7 @@ void Simulation::make_traces() {
     }
 }
 
-bool Simulation::move_trace(const Computer& computer) {
-    Trace& trace = *trace_of(computer);
+bool Simulation::move_trace(Trace& trace) {
     if (!trace.started) {
         trace.delay_left -= step_length;
         if (trace.delay_left > std::chrono::milliseconds{0}) {
@@ -43,7 +42,7 @@ bool Simulation::move_trace(const Computer& computer) {
     trace.way_left =
         std::max<std::int64_t>(trace.way_left - (trace.speed * step_length.count()), 0);
     if (trace.way_left == 0) {
-        find_player(computer);
+        find_player(*trace.computer);
         return true;
     }
     return is_trace_near();

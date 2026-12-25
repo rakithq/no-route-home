@@ -123,7 +123,8 @@ struct TestScreen {
                 return bounds_of(list, list.commands[command]);
             }
         }
-        CHECK(!"the picture does not have this element");
+        constexpr bool is_in_the_picture = false;
+        CHECK(is_in_the_picture);
         return {};
     }
 

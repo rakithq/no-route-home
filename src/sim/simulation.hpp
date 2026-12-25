@@ -246,7 +246,7 @@ class Simulation {
     bool make_noise(const Computer& computer);
     // Moves the trace of the open connection by one step. The result is true when a
     // `wait` stops here.
-    bool move_trace(const Computer& computer);
+    bool move_trace(Trace& trace);
     void start_trace(Trace& trace);
     // The end of a trace: all tasks stop, and the connection closes.
     void find_player(const Computer& computer);
