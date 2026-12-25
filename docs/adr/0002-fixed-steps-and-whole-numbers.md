@@ -57,3 +57,6 @@ lose a mission because of this.
   has 720,720 parts, because all numbers from 1 to 16 divide it: equal tasks then finish in
   the same step. A task has one share of the speed, and three after `first`. With more than
   16 shares, the rest of the division goes to the task with the lowest number.
+- Each noisy command makes a trace faster by half of its first speed. A trace thus counts
+  its way in half milliseconds: it does two for each millisecond at first, and one more
+  after each noise. The time left is the rest of the way divided by the speed, rounded up.

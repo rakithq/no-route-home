@@ -2,6 +2,7 @@
 #include "rakit_test.hpp"
 #include "test_screen.hpp"
 
+#include <chrono>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -91,7 +92,7 @@ TEST_CASE("the measured typing changes the line in each frame, and ends with an 
     const test::TestScreen test;
     REQUIRE(test.screen != nullptr);
     REQUIRE(test.update());
-    std::string before = test.rows().back();
+    std::string before = test.last_row();
     int changed = 0;
     for (int frame = 0; frame < app::frames_of_action; ++frame) {
         app::measured_actions()[0].run(*test.screen, frame);
@@ -99,7 +100,7 @@ TEST_CASE("the measured typing changes the line in each frame, and ends with an 
             continue;
         }
         REQUIRE(test.update());
-        const std::string now = test.rows().back();
+        const std::string now = test.last_row();
         changed += now == before ? 0 : 1;
         before = now;
     }
@@ -115,6 +116,50 @@ TEST_CASE("the measured output comes in each frame, and fills the panel") {
     REQUIRE(rows.size() == 17);
     CHECK(rows[16] == "kite@laptop:~$  ");
     CHECK(rows[15].contains("Never write a password"));
+}
+
+TEST_CASE("the measured trace changes the route in each frame, while the player types") {
+    const test::TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    const app::Action& action = app::measured_actions().back();
+    CHECK(action.name == "trace");
+    // Each action starts where the one before it ends.
+    static_cast<void>(run(test, "scrolling"));
+    const auto red = [&test] { return test.box_of(test.find_all(".red").back()).height; };
+    constexpr std::chrono::milliseconds frame_time{16};
+    constexpr int checked_frames = 50;
+    float before = 0.0F;
+    std::string line_before;
+    int changed_lines = 0;
+    for (int frame = 0; frame < checked_frames; ++frame) {
+        action.run(*test.screen, frame);
+        test.screen->advance(frame_time);
+        REQUIRE(test.update());
+        REQUIRE(test.find_all(".red").size() == 3);
+        CHECK(red() > before);
+        before = red();
+        const std::string line = test.last_row();
+        changed_lines += line == line_before ? 0 : 1;
+        line_before = line;
+    }
+    CHECK(changed_lines == checked_frames);
+    // Each typed line searches in a file, as in the first action.
+    const std::vector<std::string> rows = test.rows();
+    CHECK(rows.at(rows.size() - 2).starts_with("user robin"));
+}
+
+TEST_CASE("the measured trace does not end before the last frame, also on a slow display") {
+    const test::TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    constexpr std::chrono::milliseconds frame_time{33};
+    for (int frame = 0; frame < app::frames_of_action; ++frame) {
+        app::measured_actions().back().run(*test.screen, frame);
+        test.screen->advance(frame_time);
+    }
+    REQUIRE(test.update());
+    CHECK(test.find_all(".red").size() == 3);
+    CHECK(test.find_all("#trace-clock").size() == 1);
+    CHECK(test.problems.empty());
 }
 
 TEST_CASE("the measured scrolling goes to older rows and back") {

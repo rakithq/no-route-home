@@ -7,6 +7,7 @@
 #include "test_screen.hpp"
 #include "test_texts.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -176,11 +177,13 @@ TEST_CASE("the parts of a millisecond in the time of the frames are not lost") {
 TEST_CASE("the city fills the window, also a high one") {
     const TestScreen test;
     REQUIRE(test.screen != nullptr);
-    for (const float height : {720.0F, 1400.0F}) {
-        REQUIRE(test.update(1280.0F, height));
+    constexpr float width = 1280.0F;
+    for (const float height : {500.0F, 720.0F, 1400.0F}) {
+        REQUIRE(test.update(width, height));
         REQUIRE(test.find_all("#city").size() == 1);
         const rkui_rect city = test.box_of(test.find_all("#city")[0]);
-        CHECK(city.x == 0.0F);
+        // With not enough width, the west of the city is cut off, behind the shell.
+        CHECK(std::abs(city.x - std::min(0.0F, width - city.width)) < 1.0F);
         CHECK(city.y == 0.0F);
         CHECK(std::abs(city.height - height) < 1.0F);
         // The picture keeps its form.
@@ -193,13 +196,13 @@ TEST_CASE("a typed key is in the next frame, and Backspace deletes it") {
     REQUIRE(test.screen != nullptr);
     test.screen->type("l");
     REQUIRE(test.update());
-    CHECK(test.rows().back() == "kite@laptop:~$ l ");
+    CHECK(test.last_row() == "kite@laptop:~$ l ");
     test.screen->type("x");
     REQUIRE(test.update());
-    CHECK(test.rows().back() == "kite@laptop:~$ lx ");
+    CHECK(test.last_row() == "kite@laptop:~$ lx ");
     test.screen->erase();
     REQUIRE(test.update());
-    CHECK(test.rows().back() == "kite@laptop:~$ l ");
+    CHECK(test.last_row() == "kite@laptop:~$ l ");
 }
 
 TEST_CASE("Enter runs the line, and the files of the laptop show in the next frame") {
@@ -248,8 +251,14 @@ TEST_CASE("each line of the help fits in one row of the panel") {
         REQUIRE(test.screen != nullptr);
         test.run("help " + std::string(command));
         REQUIRE(test.update());
-        // The typed line, the help and the prompt. The panel has 17 rows.
-        CHECK(test.rows().size() == (command.empty() ? 1 + 15 + 1 : 1 + 4 + 1));
+        // The typed line, the help and the prompt. The panel has 17 rows. The noisy commands
+        // have one more line.
+        const bool noisy = command == "scan" || command == "connect";
+        std::size_t lines = noisy ? 5 : 4;
+        if (command.empty()) {
+            lines = 15;
+        }
+        CHECK(test.rows().size() == 1 + lines + 1);
         CHECK(test.rows().front().starts_with("kite@laptop:~$ help"));
         CHECK(test.problems.empty());
     }
@@ -292,7 +301,7 @@ TEST_CASE("the UI gets only the rows that the panel can show, and the newest one
     test.screen->type("last");
     REQUIRE(test.update());
     CHECK(test.rows().size() == 17);
-    CHECK(test.rows().back() == "kite@laptop:~$ last ");
+    CHECK(test.last_row() == "kite@laptop:~$ last ");
     const rkui_rect panel = test.box_of(test.find_all("#panel")[0]);
     CHECK(bottom_of(test.box_of(test.find_all(".row").back())) <= bottom_of(panel));
 }
@@ -339,11 +348,11 @@ TEST_CASE("scroll shows older rows with no caret, and a typed key goes back") {
     test.screen->scroll(4);
     REQUIRE(test.update());
     CHECK(test.rows().size() == 17);
-    CHECK(test.rows().back() == "kite@laptop:~$ ls");
+    CHECK(test.last_row() == "kite@laptop:~$ ls");
     CHECK(test.find_all(".caret").empty());
     test.screen->type("x");
     REQUIRE(test.update());
-    CHECK(test.rows().back() == "kite@laptop:~$ x ");
+    CHECK(test.last_row() == "kite@laptop:~$ x ");
     CHECK(test.find_all(".caret").size() == 1);
 }
 
@@ -356,7 +365,7 @@ TEST_CASE("the player corrects the middle of the line, and the caret is on a cha
     }
     test.screen->type("o");
     REQUIRE(test.update());
-    CHECK(test.rows().back() == "kite@laptop:~$ cat notes.txt");
+    CHECK(test.last_row() == "kite@laptop:~$ cat notes.txt");
     REQUIRE(test.find_all(".caret").size() == 1);
     CHECK(test.text_of(test.find_all(".caret")[0]) == "t");
     // The text does not move below the caret.
@@ -395,10 +404,10 @@ TEST_CASE("Up and Down show the old commands") {
     test.screen->older();
     test.screen->older();
     REQUIRE(test.update());
-    CHECK(test.rows().back() == "kite@laptop:~/music$ ls ");
+    CHECK(test.last_row() == "kite@laptop:~/music$ ls ");
     test.screen->newer();
     REQUIRE(test.update());
-    CHECK(test.rows().back() == "kite@laptop:~/music$ cd music ");
+    CHECK(test.last_row() == "kite@laptop:~/music$ cd music ");
 }
 
 TEST_CASE("Tab completes a name, and a second Tab lists the names above the prompt") {
@@ -434,7 +443,7 @@ TEST_CASE("Tab completes the word at the caret, and not the last one") {
     }
     test.screen->complete();
     REQUIRE(test.update());
-    CHECK(test.rows().back() == "kite@laptop:~$ cat notes.txt | grep door");
+    CHECK(test.last_row() == "kite@laptop:~$ cat notes.txt | grep door");
 }
 
 TEST_CASE("Tab works while a slow command runs, and its list is above the progress") {
@@ -483,7 +492,7 @@ TEST_CASE("page down goes back to the prompt after a scan that ended while the p
     test.pass(8s);
     test.screen->scroll_pages(-9);
     REQUIRE(test.update());
-    CHECK(test.rows().back() == "kite@laptop:~$  ");
+    CHECK(test.last_row() == "kite@laptop:~$  ");
     CHECK(test.rows()[15].starts_with("2210"));
 }
 

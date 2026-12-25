@@ -59,6 +59,23 @@ struct Service {
     Access access;
 };
 
+// The start numbers of the trace of a computer.
+struct TraceNumbers {
+    // The time from the first connection to the start of the trace, when the player makes
+    // no noise.
+    std::chrono::seconds start_delay;
+    // The time that the trace then needs to find the player, when no noise makes it
+    // faster. Not 0.
+    std::chrono::seconds length;
+};
+
+// Where two streets of the city meet. The numbers are the ones in scripts/draw-city.py,
+// which draws the city.
+struct Crossing {
+    int column;
+    int row;
+};
+
 struct Computer {
     std::string name;
     std::string address;
@@ -70,6 +87,10 @@ struct Computer {
     std::vector<Service> services;
     // The absolute path of the folder that gets a log for each new connection.
     std::string log_folder = "/log";
+    // A computer without services has no trace, because nobody can connect to it.
+    TraceNumbers trace{};
+    // Its place in the city.
+    Crossing crossing{};
 };
 
 // The units of work of the slow commands. Not 0.

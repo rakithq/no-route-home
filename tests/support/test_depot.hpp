@@ -71,6 +71,8 @@ namespace no_route_home::test {
                 {.port = 2210, .name = "bolt", .version = "4", .access = sim::Access::login},
             },
         .log_folder = "/log",
+        .trace = {.start_delay = std::chrono::seconds{45}, .length = std::chrono::seconds{60}},
+        .crossing = {.column = 21, .row = 7},
     });
     mission.others.push_back({
         .name = "shed",

@@ -42,7 +42,8 @@ WARM_WINDOW = (255, 190, 110)
 COLD_WINDOW = (190, 225, 255)
 
 # The grid: a column is 60 units wide and a row is 45 units high. Each fifth
-# street is a main street.
+# street is a main street. The places of the computers in the missions, src/screen/route.cpp
+# and assets/ui/shell.css use the same numbers.
 ANGLE = math.radians(-3.5)
 COLUMN = 60
 ROW = 45

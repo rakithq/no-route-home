@@ -162,5 +162,5 @@ trap - EXIT
 wait "$game" || fail "the game ended with an error"
 
 "$program" --measure "$folder/times.csv" || fail "--measure does not work"
-grep '^all,1800,' "$folder/times.csv" || fail "--measure does not write all frames"
+grep '^all,2400,' "$folder/times.csv" || fail "--measure does not write all frames"
 echo "type_in_window: the window shows the typed text and the answer, and can change its size"

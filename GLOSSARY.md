@@ -23,9 +23,10 @@ The words of the game. Code, tests and documents use each word only with this me
 | **service** | A program on a computer that waits on a port. It has a name, a version and one way in. |
 | **login** | The name of a user and the password, which the player types to enter a computer as this user. |
 | **weakness** | An error in a service that lets a player in without a password. All weaknesses are invented. |
-| **noisy** | A noisy command can be seen by the people who protect a computer. It starts a trace, or makes a trace faster. |
+| **noisy** | A noisy command can be seen by the people who protect a computer. It starts a trace, or makes a trace faster. These are `scan`, a connection through a weakness, and a wrong login. |
 | **log** | A file that a computer writes for each new connection. It shows the time, the user and the address. |
 | **trace** | The search for the player that starts from a computer. When it has no time left, it finds the player, and the mission is lost. |
+| **route** | The line on the city from the player to the connected computer. It becomes red from the target to the player, as far as the trace is. |
 | **start delay** | The time between the first connection to a computer and the start of its trace, when the player makes no noise. |
 | **mission** | The value that describes one job: the computers, the start numbers, the texts and the goals. |
 | **goal** | One thing that must be true to complete a mission. The goals of a mission have an order. |

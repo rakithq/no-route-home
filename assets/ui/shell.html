@@ -4,13 +4,35 @@
   <link rel="stylesheet" href="shell.css">
 </head>
 <body data-model="shell">
-  <div id="city"></div>
+  <div id="city">
+    <!-- The route from the player to the connected computer. Both ends turn back, so that
+         their names are not turned as the streets are. -->
+    <div id="route" data-if="connected">
+      <div class="leg" data-for="leg in legs" style="{{leg.place}}"><div class="red" style="{{leg.red}}"></div></div>
+      <div class="end" id="you" style="{{you_place}}">
+        <div class="ring"><div class="dot"></div></div>
+        <div class="label"><div class="name">{{you}}</div><div class="address">{{address}}</div></div>
+      </div>
+      <div class="end" id="target" style="{{target_place}}" data-class-traced="trace_started">
+        <div class="ring"><div class="dot"></div></div>
+        <div class="label"><div class="name">{{target_name}}</div><div class="address">{{target_address}}</div></div>
+      </div>
+    </div>
+  </div>
   <div id="top"><span id="name">{{name}}</span><span id="address">{{address}}</span><span id="clock">{{clock}}</span></div>
   <!-- The game gives only the rows that the panel can show. A list cannot have
        another list in it, so each row has a fixed number of parts. -->
   <div id="panel">
     <div id="rows">
       <div class="row" data-for="row in rows"><span class="{{row.style0}}">{{row.text0}}</span><span class="{{row.style1}}">{{row.text1}}</span><span class="{{row.style2}}">{{row.text2}}</span><span class="{{row.style3}}">{{row.text3}}</span><span class="{{row.style4}}">{{row.text4}}</span><span class="{{row.style5}}">{{row.text5}}</span></div>
+    </div>
+  </div>
+  <div id="trace">
+    <div id="no-trace" data-if="!trace_started">{{no_trace}}</div>
+    <div data-if="trace_started" data-class-still="trace_stopped">
+      <div id="trace-top"><span id="trace-clock">{{trace_clock}}</span><span id="trace-stopped" data-if="trace_stopped">{{stopped}}</span></div>
+      <div id="trace-caption">{{time_left}}</div>
+      <div id="trace-bar"><div id="trace-done" style="{{trace_done}}"></div></div>
     </div>
   </div>
 </body>

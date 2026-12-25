@@ -10,7 +10,10 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -76,6 +79,15 @@ struct TestScreen {
         return {text.data(), length};
     }
 
+    [[nodiscard]] std::string style_of(rkui_element element, std::string_view property) const {
+        std::array<char, 64> value{};
+        std::size_t length = 0;
+        CHECK(rkui_element_get_computed_style(screen->ui(), element, property.data(),
+                                              property.size(), value.data(), value.size(),
+                                              &length) == RKUI_OK);
+        return {value.data(), std::min(length, value.size())};
+    }
+
     // The text of each row of the shell, from the top. A row with the caret has
     // one space at its end.
     [[nodiscard]] std::vector<std::string> rows() const {
@@ -86,11 +98,61 @@ struct TestScreen {
         return texts;
     }
 
+    // Empty when the shell has no row.
+    [[nodiscard]] std::string last_row() const {
+        const std::vector<std::string> texts = rows();
+        return texts.empty() ? std::string{} : texts.back();
+    }
+
     [[nodiscard]] rkui_rect box_of(rkui_element element) const {
         rkui_element_layout layout{};
         layout.struct_size = sizeof(layout);
         CHECK(rkui_element_get_layout(screen->ui(), element, &layout) == RKUI_OK);
         return layout.border_box;
+    }
+
+    // The box around the element in the picture of the last update. The layout does not know
+    // that a transform moves an element, but the picture does. Only for an element with a
+    // background and round corners.
+    [[nodiscard]] rkui_rect drawn_box_of(rkui_element element) const {
+        rkui_draw_list list{};
+        list.struct_size = sizeof(list);
+        CHECK(rkui_render(screen->ui(), &list) == RKUI_OK);
+        const rkui_rect box = box_of(element);
+        // The library moves the sides to whole pixels.
+        constexpr float near = 2.0F;
+        for (std::uint32_t command = 0; command < list.command_count; ++command) {
+            const rkui_rect& shape = list.material_data[command].shape.rect;
+            if (list.commands[command].material == RKUI_MATERIAL_ROUNDED_BOX &&
+                std::hypot(shape.x - box.x, shape.y - box.y) < near &&
+                std::hypot(shape.width - box.width, shape.height - box.height) < near) {
+                return bounds_of(list, list.commands[command]);
+            }
+        }
+        constexpr bool is_in_the_picture = false;
+        CHECK(is_in_the_picture);
+        return {};
+    }
+
+  private:
+    // The box around the vertices of the command.
+    static rkui_rect bounds_of(const rkui_draw_list& list, const rkui_draw_command& command) {
+        float left = std::numeric_limits<float>::max();
+        float top = left;
+        float right = -left;
+        float bottom = -left;
+        for (std::uint32_t place = 0; place < command.index_count; ++place) {
+            const std::uint32_t at = command.index_offset + place;
+            const std::uint32_t index = list.index_size == sizeof(std::uint16_t)
+                                            ? static_cast<const std::uint16_t*>(list.indices)[at]
+                                            : static_cast<const std::uint32_t*>(list.indices)[at];
+            const rkui_vertex& vertex = list.vertices[command.vertex_offset + index];
+            left = std::min(left, vertex.x);
+            right = std::max(right, vertex.x);
+            top = std::min(top, vertex.y);
+            bottom = std::max(bottom, vertex.y);
+        }
+        return {.x = left, .y = top, .width = right - left, .height = bottom - top};
     }
 };
 

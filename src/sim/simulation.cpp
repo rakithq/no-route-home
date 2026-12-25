@@ -30,9 +30,6 @@ namespace {
 // The only command that reads the output of the command before it.
 constexpr std::string_view reader = "grep";
 
-// All that takes time moves in steps of this length.
-constexpr std::chrono::milliseconds step_length{10};
-
 // The speed of the laptop, in units of work.
 constexpr std::uint64_t units_of_second = 100;
 constexpr std::uint64_t units_of_step = units_of_second * step_length / std::chrono::seconds{1};
@@ -121,6 +118,8 @@ struct Simulation::Command {
     Key help;
     Key more;
     std::string_view example;
+    // When the command is noisy. Empty for a command that is never noisy.
+    std::optional<Key> noise = std::nullopt;
 };
 
 std::span<const Simulation::Command> Simulation::commands() noexcept {
@@ -200,6 +199,7 @@ std::span<const Simulation::Command> Simulation::commands() noexcept {
             .help = Key{"scan.help"},
             .more = Key{"scan.more"},
             .example = "scan 192.0.2.10",
+            .noise = Key{"scan.noise"},
         },
         Command{
             .name = "connect",
@@ -212,6 +212,7 @@ std::span<const Simulation::Command> Simulation::commands() noexcept {
             .help = Key{"connect.help"},
             .more = Key{"connect.more"},
             .example = "connect 192.0.2.10 80",
+            .noise = Key{"connect.noise"},
         },
         Command{
             .name = "disconnect",
@@ -282,7 +283,9 @@ std::span<const Simulation::Command> Simulation::commands() noexcept {
 
 Simulation::Simulation(Mission mission, Texts texts)
     : mission_(std::move(mission)), texts_(std::move(texts)),
-      folder_(mission_.laptop.users.front().home) {}
+      folder_(mission_.laptop.users.front().home) {
+    make_traces();
+}
 
 void Simulation::run(std::string_view line) {
     if (foreground() != nullptr) {
@@ -347,12 +350,23 @@ void Simulation::stop() {
 }
 
 Reading Simulation::read() {
+    std::optional<OpenConnection> connection;
+    if (connection_) {
+        const Computer& computer = *connection_->computer;
+        connection = {
+            .name = computer.name,
+            .address = computer.address,
+            .crossing = computer.crossing,
+        };
+    }
     return {
         .cleared = std::exchange(cleared_, false),
         .new_lines = std::exchange(new_lines_, {}),
         .prompt = foreground() != nullptr ? Line{} : prompt(),
         .progress = progress(),
         .now = now(),
+        .connection = std::move(connection),
+        .trace = read_trace(),
     };
 }
 
@@ -364,6 +378,13 @@ void Simulation::advance(std::chrono::milliseconds time) {
 
 bool Simulation::step() {
     time_ += step_length;
+    // A connection that opens in this step was not open during it.
+    Trace* const trace = connection_ ? trace_of(*connection_->computer) : nullptr;
+    const bool finished = finish_tasks();
+    return (trace != nullptr && move_trace(*trace)) || finished;
+}
+
+bool Simulation::finish_tasks() {
     const std::uint64_t shares = all_shares();
     for (Task& task : tasks_) {
         task.done += speed_of(task, shares);
@@ -584,6 +605,10 @@ Simulation::Result<Simulation::Lines> Simulation::help(const Call& call, const L
                 {.text = std::string(command.name) + spaces, .style = Style::command},
                 {.text = texts_.get(command.help), .style = Style::normal},
             });
+            if (command.noise) {
+                lines.back().push_back(
+                    {.text = "   " + texts_.get(Key{"help.noisy"}), .style = Style::warning});
+            }
         }
         lines.push_back({
             {.text = texts_.get(Key{"help.about_one"}) + " ", .style = Style::dim},
@@ -599,6 +624,9 @@ Simulation::Result<Simulation::Lines> Simulation::help(const Call& call, const L
     lines.push_back({{.text = usage_of(command), .style = Style::command}});
     lines.push_back(line_of(texts_.get(command.help)));
     lines.push_back(line_of(texts_.get(command.more)));
+    if (command.noise) {
+        lines.push_back(line_of(texts_.get(*command.noise), Style::warning));
+    }
     lines.push_back({
         {.text = texts_.get(Key{"help.example"}) + " ", .style = Style::dim},
         {.text = std::string(command.example), .style = Style::command},
@@ -723,6 +751,9 @@ Simulation::Result<Simulation::Lines> Simulation::first(const Call& call, const 
 
 Simulation::Result<Simulation::Lines> Simulation::wait(const Call& call, const Lines& /*input*/) {
     const std::chrono::milliseconds start = time_;
+    if (is_trace_near()) {
+        return std::unexpected(trace_near_message());
+    }
     if (call.values.empty()) {
         if (tasks_.empty()) {
             return std::unexpected(texts_.get(Key{"wait.no_task"},
@@ -745,11 +776,23 @@ Simulation::Result<Simulation::Lines> Simulation::wait(const Call& call, const L
         while (time_ < start + time && !step()) {
         }
     }
-    return Lines{
+    Lines lines{
         line_of(
             texts_.get(Key{"wait.done"}, {{.place = "seconds", .text = seconds_of(time_ - start)}}),
             Style::dim),
     };
+    if (is_trace_near()) {
+        lines.push_back(line_of(trace_near_message(), Style::warning));
+    }
+    return lines;
+}
+
+std::string Simulation::trace_near_message() const {
+    return texts_.get(Key{"wait.trace_near"},
+                      {
+                          {.place = "command", .text = "wait"},
+                          {.place = "seconds", .text = seconds_of(read_trace().time_left)},
+                      });
 }
 
 Simulation::Result<Place> Simulation::find(const Call& call, std::string_view path) const {

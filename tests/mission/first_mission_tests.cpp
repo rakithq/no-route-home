@@ -100,7 +100,9 @@ TEST_CASE("the example of each command in the help works at the start of the fir
         prepare_for(command, game);
         game.run("help " + command);
         const std::vector<sim::Line> help = game.read().new_lines;
-        REQUIRE(help.size() == 5);
+        // One more line for a noisy command.
+        const bool noisy = command == "scan" || command == "connect";
+        REQUIRE(help.size() == (noisy ? 6 : 5));
         const std::string example = help.back().back().text;
         CHECK(example.contains(command));
         game.run(example);

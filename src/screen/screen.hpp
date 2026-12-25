@@ -4,6 +4,7 @@
 
 #include "command_line/command_line.hpp"
 #include "rakit_ui.h"
+#include "screen/route.hpp"
 #include "sim/mission.hpp"
 #include "sim/simulation.hpp"
 #include "sim/texts.hpp"
@@ -100,6 +101,12 @@ class Screen {
         const char* style = "";
     };
     using Row = std::vector<Cell>;
+    struct Words {
+        std::string no_trace;
+        std::string time_left;
+        std::string stopped;
+        std::string you;
+    };
 
     explicit Screen(ScreenOptions options);
 
@@ -107,8 +114,17 @@ class Screen {
     [[nodiscard]] bool load_document();
     // Gives the text to the model. The UI reads it from here until the next call.
     [[nodiscard]] bool bind_text(std::string_view name, const std::string& text) const;
+    [[nodiscard]] bool bind(std::string_view name, const rkui_binding& binding) const;
+    [[nodiscard]] bool bind_flag(std::string_view name, const bool& value) const;
+    [[nodiscard]] bool bind_list(std::string_view name, const rkui_list& list) const;
+    // The words that never change.
+    [[nodiscard]] bool bind_words() const;
+    // Changes the text that the UI reads from `place`.
+    [[nodiscard]] bool show_text(std::string_view name, std::string& place, std::string text) const;
     // Changes the clock in the top bar when a new minute starts.
     [[nodiscard]] bool show_clock();
+    // Changes the panel of the trace, and the route on the city.
+    [[nodiscard]] bool show_trace();
     void read_simulation();
     void fill_rows();
     [[nodiscard]] std::unexpected<std::string> missing_file_error() const;
@@ -120,18 +136,34 @@ class Screen {
     static void report_diagnostic(void* user_data, const rkui_diagnostic* diagnostic);
     static std::uint32_t count_rows(void* user_data);
     static void bind_row(void* user_data, std::uint32_t index, rkui_item* item);
+    static std::uint32_t count_legs(void* user_data);
+    static void bind_leg(void* user_data, std::uint32_t index, rkui_item* item);
 
     std::string assets_folder_;
     rkui_texture_interface textures_;
     sim::Texts texts_;
     std::function<void(std::string_view)> report_;
-    // The UI reads these three from here.
+    sim::Crossing laptop_crossing_;
+    // The UI reads these from here.
     std::string laptop_name_;
     std::string laptop_address_;
     std::string clock_;
+    Words words_;
+    bool connected_ = false;
+    std::string laptop_place_;
+    std::string target_name_;
+    std::string target_address_;
+    std::string target_place_;
+    std::vector<Leg> route_;
+    bool trace_started_ = false;
+    bool trace_stopped_ = false;
+    std::string trace_clock_;
+    std::string trace_done_;
     sim::Simulation simulation_;
     command_line::CommandLine command_line_;
     std::chrono::local_seconds now_;
+    std::optional<sim::OpenConnection> connection_;
+    sim::TraceReading trace_;
     // The clock in the top bar shows this time.
     std::optional<std::chrono::local_time<std::chrono::minutes>> shown_minute_;
     // A slow command runs.

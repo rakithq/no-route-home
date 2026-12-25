@@ -42,6 +42,25 @@ The times of each action, in milliseconds:
 
 Run 3 was slower, and the cause is not known.
 
+### With a trace
+
+The action "trace" is newer than the results above. Commit `50a97ac`, on 2026-12-25, on the
+same laptop: all targets are met in all three runs. No frame needed 16.7 ms or more. The
+start needed 135 ms, and the program used 91.0 MB.
+
+Each number is the slowest one of the three runs, in milliseconds, so the numbers of one row
+can come from different runs:
+
+| Action | Median | 99 of 100 | Slowest |
+| --- | --- | --- | --- |
+| typing | 2.271 | 3.359 | 4.924 |
+| output | 2.032 | 2.735 | 3.394 |
+| scrolling | 2.181 | 3.308 | 3.849 |
+| trace | 2.493 | 3.650 | 5.286 |
+| all | 2.236 | 3.464 | 5.286 |
+
+### The laptop
+
 - **Hardware:** Intel Core Ultra 5 225U (12 cores, 14 threads), 15 GB of usable memory,
   integrated Intel Graphics (Arrow Lake-U), built-in display with 1920x1200 at 60 Hz.
 - **System:** Manjaro Linux 27.0 with kernel 7.1.9-1, KDE Plasma 6.8.2 on Wayland with
@@ -61,18 +80,20 @@ cmake --workflow --preset release
 build/release/game/no-route-home --measure times.csv
 ```
 
-A window opens, and the program plays three actions of 600 frames each:
+A window opens, and the program plays four actions of 600 frames each:
 
 - **typing**: one character in each frame. After 24 characters, Enter runs the line, which
   searches in a file with a pipe.
 - **output**: `cat notes.txt` in each frame, so each frame has almost a full panel of new
   lines.
 - **scrolling**: three rows in each frame, to older output and back.
+- **trace**: the same as typing, but on the practice computer during a trace, so the clock,
+  the bar and the red line on the city also change.
 
-On a display with 60 pictures per second, this needs about 30 seconds. The file has the
-version and the graphics card, a summary for each action, and then the time of each frame. In the summary,
-`slow_frames` counts the frames of 16.7 ms or more, and `p99_ms` is the time that 99 of
-100 frames do not go over.
+On a display with 60 pictures per second, this needs about 40 seconds. The file has the
+version and the graphics card, a summary for each action, and then the time of each frame.
+In the summary, `slow_frames` counts the frames of 16.7 ms or more, and `p99_ms` is the time
+that 99 of 100 frames do not go over.
 
 ## What the numbers mean
 

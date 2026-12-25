@@ -24,7 +24,8 @@ first.no_task = {command}: no task has the number {number}
 wait.done = Waited {seconds} s
 wait.not_a_time = {command}: "{word}" is not a whole number of seconds from 1 to {most}
 wait.no_task = {command}: no task runs, so type a number of seconds
-# The connection closed, so this copy stopped.
+wait.trace_near = {command}: no more waiting, the trace finds you in {seconds} s
+# The connection closed, so this task stopped.
 task.stopped_too = [{number}] stopped: {line}
 
 file.missing = {command}: "{file}" does not exist
@@ -36,6 +37,16 @@ file.no_right_to_read = {command}: you do not have the right to read "{file}"
 
 net.no_computer = {command}: no computer answers at {address}
 net.no_connection = {command}: no connection is open
+
+# The two lines of the shell about a trace.
+trace.started = ! A trace started. Disconnect before it finds you
+trace.found = ! The trace found you, and {address} closed the connection
+
+# The panel of the trace, and the end of the route on the city where the player is.
+trace.none = No trace
+trace.left = left before the trace finds you
+trace.stopped = stopped
+route.you = You
 
 # The table of a scan. {user} needs no password there.
 scan.port = PORT
@@ -62,6 +73,8 @@ get.done = Saved as ~/loot/{file} on the laptop
 # row of the screen has 66 characters.
 help.about_one = To learn more about a command, type for example
 help.example = Example:
+# The mark of a command that can start a trace.
+help.noisy = noisy
 help.usage = {command} [command]
 help.help = Lists the commands, or explains one
 help.more = A word in [ ] is not necessary.
@@ -83,12 +96,14 @@ rm.more = It deletes one file, not a folder. You cannot get it back.
 scan.usage = {command} address
 scan.help = Shows the ports of a computer, and the way in
 scan.more = It needs some seconds. Ctrl+C stops it, but not with &.
+scan.noise = Noisy during a connection, and after a trace started. Scan first.
 connect.usage = {command} address port [-u user] [-p password]
 connect.help = Opens a connection to a port of a computer
 connect.more = You then work on that computer. An open port needs no login.
+connect.noise = A weak port starts a trace. A wrong login makes a trace faster.
 disconnect.usage = {command}
 disconnect.help = Closes the connection
-disconnect.more = It needs no time. It also stops each copy that runs.
+disconnect.more = It needs no time. It also stops the trace and each copy.
 get.usage = {command} file
 get.help = Copies a file from the connected computer to ~/loot
 get.more = A large file needs time. Ctrl+C stops it, but not with &.
@@ -100,7 +115,7 @@ first.help = Gives one task the most speed
 first.more = It gets three parts of the speed, and each other task gets one.
 wait.usage = {command} [seconds]
 wait.help = Moves the time forward
-wait.more = It stops when a task finishes. With no number, it waits for one.
+wait.more = With no number, it waits for a task. A trace can stop it early.
 clear.usage = {command}
 clear.help = Clears the screen
 clear.more = Your files and your folder stay as they are.

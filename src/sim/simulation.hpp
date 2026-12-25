@@ -20,6 +20,36 @@
 
 namespace no_route_home::sim {
 
+// All that takes time moves in steps of this length.
+constexpr std::chrono::milliseconds step_length{10};
+
+// The computer that the laptop is connected to.
+struct OpenConnection {
+    std::string name;
+    std::string address;
+    Crossing crossing;
+};
+
+enum class TraceState : std::uint8_t {
+    // It did not start yet.
+    quiet,
+    running,
+    // It started, but the connection is closed.
+    stopped,
+    // It has no time left.
+    found,
+};
+
+struct TraceReading {
+    TraceState state = TraceState::quiet;
+    // The time until the trace finds the player, at its present speed. 0 when it is quiet.
+    std::chrono::milliseconds time_left{0};
+    // The part of its way that the trace did, from 0 to `full_way`.
+    std::uint32_t way = 0;
+};
+
+constexpr std::uint32_t full_way = 10'000;
+
 // What the player can see now.
 struct Reading {
     // The player cleared the screen: all output lines before `new_lines` go away.
@@ -33,6 +63,10 @@ struct Reading {
     Line progress;
     // The date and the time of the game clock.
     std::chrono::local_seconds now;
+    std::optional<OpenConnection> connection;
+    // The trace of the connected computer. With no open connection, the one of the computer
+    // with the last connection.
+    TraceReading trace;
 };
 
 // What Tab can put in a line.
@@ -93,6 +127,8 @@ class Simulation {
         std::uint64_t units;
         // Runs when all work is done, and gives the output of the command.
         std::function<Result<Lines>(Simulation&)> finish;
+        // The computer of a scan, until its trace counts the noise. Null for no noise.
+        const Computer* noisy_for = nullptr;
     };
     struct Task {
         // A task in the background has a number from 1. The task that keeps the shell busy
@@ -120,6 +156,24 @@ class Simulation {
         std::uint16_t port = 0;
         std::optional<std::string> user;
         std::optional<std::string> password;
+    };
+    // What a login gives.
+    struct Entry {
+        const User* user;
+        // The player used a weakness.
+        bool noisy;
+    };
+    enum class Refusal : std::uint8_t { login_needed, wrong_login };
+    // The search for the player that starts from one computer.
+    struct Trace {
+        const Computer* computer = nullptr;
+        std::chrono::milliseconds delay_left{0};
+        bool started = false;
+        // The parts of its way that it does in each millisecond: 2 at the start, and 1 more
+        // for each noisy command. Thus each one adds half of the first speed.
+        std::int64_t speed = 0;
+        std::int64_t length = 0;
+        std::int64_t way_left = length;
     };
     struct Connection {
         Computer* computer;
@@ -172,17 +226,37 @@ class Simulation {
     Result<Lines> save_loot(const File& file);
 
     [[nodiscard]] Result<ConnectWords> read_connect_words(const Call& call) const;
-    // Finds the user that a login gives. The error is a message for the player.
-    [[nodiscard]] Result<const User*> let_in(const Computer& computer, const Service& service,
-                                             const ConnectWords& words) const;
+    // Finds the user that a login gives.
+    [[nodiscard]] static std::expected<Entry, Refusal>
+    let_in(const Computer& computer, const Service& service, const ConnectWords& words);
     // Writes the log of a new connection.
     void write_log(Computer& computer, const User& user) const;
 
     // Sends the output of the first command through the other ones, and shows it.
     void finish_line(std::span<const Call> calls, Result<Lines> output);
-    // Does all that happens in one step of the clock. The result is true when a task
-    // finishes.
+    // Does all that happens in one step of the clock. The result is true when a `wait`
+    // stops here.
     bool step();
+    // Moves all tasks by one step. The result is true when one of them finishes.
+    bool finish_tasks();
+    void make_traces();
+    // A noisy command starts the trace of the connected computer. It makes a trace that
+    // started before faster. In all other cases, the noise does not count, and the result
+    // is false.
+    bool make_noise(const Computer& computer);
+    // Moves the trace of the open connection by one step. The result is true when a
+    // `wait` stops here.
+    bool move_trace(Trace& trace);
+    void start_trace(Trace& trace);
+    // The end of a trace: all tasks stop, and the connection closes.
+    void find_player(const Computer& computer);
+    // Null when the computer has no trace.
+    [[nodiscard]] Trace* trace_of(const Computer& computer);
+    [[nodiscard]] TraceReading read_trace() const;
+    // The trace runs, and its clock shows 15 seconds or less.
+    [[nodiscard]] bool is_trace_near() const;
+    // The message for a `wait` then.
+    [[nodiscard]] std::string trace_near_message() const;
     [[nodiscard]] static bool needs_connection(const Task& task) noexcept;
     // All the work of the task, in small parts of a unit.
     [[nodiscard]] static std::uint64_t work_of(const Task& task) noexcept;
@@ -229,6 +303,10 @@ class Simulation {
     // The absolute path of the folder on the laptop where the shell works.
     std::string folder_;
     std::optional<Connection> connection_;
+    // One for each of the other computers.
+    std::vector<Trace> traces_;
+    // The computer of the last connection, also when it is closed.
+    const Computer* last_computer_ = nullptr;
     // The time since the start of the game, in full steps.
     std::chrono::milliseconds time_{0};
     // The time that is not a full step yet.
