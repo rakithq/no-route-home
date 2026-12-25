@@ -25,7 +25,7 @@ void Simulation::make_traces() {
             .computer = &computer,
             .delay_left = computer.trace.start_delay,
             .speed = first_speed,
-            .full_way = length.count() * first_speed,
+            .length = length.count() * first_speed,
         });
     }
 }
@@ -100,11 +100,11 @@ TraceReading Simulation::read_trace() const {
     }
     // Rounded up, so that a trace that runs never shows 0.
     const std::int64_t time_left = (trace->way_left + trace->speed - 1) / trace->speed;
-    const std::int64_t way = trace->full_way - trace->way_left;
+    const std::int64_t way = trace->length - trace->way_left;
     return {
         .state = state,
         .time_left = std::chrono::milliseconds{time_left},
-        .way = static_cast<std::uint32_t>(way * full_way / trace->full_way),
+        .way = static_cast<std::uint32_t>(way * full_way / trace->length),
     };
 }
 

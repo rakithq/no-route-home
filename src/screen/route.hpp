@@ -17,8 +17,8 @@ struct Leg {
     std::string red;
 };
 
-// The legs from the player to the target. The red part starts at the target. It has the same
-// share of the full length as `way` has of `sim::full_way`.
+// The legs from the player to the target. The red part starts at the target. It is as
+// long for the full length as `way` is for `sim::full_way`.
 [[nodiscard]] std::vector<Leg> make_route(sim::Crossing player, sim::Crossing target,
                                           std::uint32_t way);
 

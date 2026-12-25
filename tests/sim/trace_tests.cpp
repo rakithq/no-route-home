@@ -79,6 +79,17 @@ TEST_CASE("the trace finds the player when no time is left, and the connection c
     CHECK(trace_of(game) == "found 0 10000");
 }
 
+TEST_CASE("the last part of the way can be shorter than one step") {
+    Simulation game = start_on_depot();
+    game.advance(45s + 10ms);
+    // From here, 119,980 half milliseconds stay, and each step does 30 of them.
+    game.run("scan 192.0.2.20 &");
+    game.advance(39990ms);
+    CHECK(trace_of(game) == "running 4 9999");
+    game.advance(10ms);
+    CHECK(trace_of(game) == "found 0 10000");
+}
+
 TEST_CASE("all tasks stop when the trace finds the player") {
     Simulation game = start_on_depot();
     game.advance(45s + 56s);
@@ -211,6 +222,15 @@ TEST_CASE("a scan that still runs when the connection opens counts at that momen
     CHECK(answer(game, "disconnect") == "n[left 192.0.2.20]/");
     CHECK(slow_answer(game, "connect 192.0.2.20 80", 8s) == "n[guest is on 192.0.2.20]/");
     CHECK(trace_of(game) == "running 40000 0");
+}
+
+TEST_CASE("one scan counts only once, also when a second connection opens during it") {
+    Simulation game = start_on_depot();
+    game.run("scan 192.0.2.20 &");
+    CHECK(answer(game, "disconnect").contains("192.0.2.20"));
+    CHECK(slow_answer(game, "connect 192.0.2.20 80", 4s) == "n[guest is on 192.0.2.20]/");
+    // The scan started the trace, and that adds nothing to its speed.
+    CHECK(trace_of(game) == "running 60000 0");
 }
 
 TEST_CASE("a scan that ends before the connection opens makes no noise") {

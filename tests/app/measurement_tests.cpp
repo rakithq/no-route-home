@@ -143,6 +143,9 @@ TEST_CASE("the measured trace changes the route in each frame, while the player 
         line_before = line;
     }
     CHECK(changed_lines == checked_frames);
+    // Each typed line searches in a file, as in the first action.
+    const std::vector<std::string> rows = test.rows();
+    CHECK(rows.at(rows.size() - 2).starts_with("user robin"));
 }
 
 TEST_CASE("the measured trace does not end before the last frame, also on a slow display") {

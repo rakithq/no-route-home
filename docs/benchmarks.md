@@ -69,7 +69,7 @@ A window opens, and the program plays four actions of 600 frames each:
 - **output**: `cat notes.txt` in each frame, so each frame has almost a full panel of new
   lines.
 - **scrolling**: three rows in each frame, to older output and back.
-- **trace**: the same typing during a trace, so the clock, the bar and the red line on the
+- **trace**: the same during a trace, on the practice computer, so the clock, the bar and the red line on the
   city also change.
 
 On a display with 60 pictures per second, this needs about 40 seconds. The file has the

@@ -50,6 +50,15 @@ rkui_rect drawn_box_at(const TestScreen& test, std::string_view selector) {
     return found.size() == 1 ? test.drawn_box_of(found[0]) : rkui_rect{};
 }
 
+// The color of the only element that the selector finds. A ring shows it as its border.
+std::string color_at(const TestScreen& test, std::string_view selector) {
+    const std::vector<rkui_element> found = test.find_all(selector);
+    if (found.size() != 1) {
+        return "no element";
+    }
+    return test.style_of(found[0], selector.ends_with(".ring") ? "border-left-color" : "color");
+}
+
 // The text of the only element that the selector finds, or "no element".
 std::string text_at(const TestScreen& test, std::string_view selector) {
     const std::vector<rkui_element> found = test.find_all(selector);
@@ -110,6 +119,10 @@ TEST_CASE("the panel says that there is no trace, also during the start delay") 
     REQUIRE(test.update());
     CHECK(text_at(test, "#no-trace") == "No trace");
     CHECK(test.find_all("#trace-clock").empty());
+    // The delay is 45 seconds.
+    test.pass(1s);
+    REQUIRE(test.update());
+    CHECK(text_at(test, "#trace-clock") == "01:00");
     CHECK(test.problems.empty());
 }
 
@@ -177,6 +190,41 @@ TEST_CASE("after a disconnect, the clock stands still with the word stopped") {
     // The second noise makes the trace faster.
     CHECK(text_at(test, "#trace-clock") == "00:30");
     CHECK(test.find_all("#trace-stopped").empty());
+}
+
+TEST_CASE("the clock has a dim color while the trace is stopped") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    connect_with_noise(test);
+    REQUIRE(test.update());
+    CHECK(color_at(test, "#trace-clock") == "rgb(255, 181, 102)");
+    test.run("disconnect");
+    REQUIRE(test.update());
+    CHECK(color_at(test, "#trace-clock") == "rgb(146, 127, 139)");
+}
+
+TEST_CASE("the end at the target becomes red when the trace starts") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    test.run("connect 192.0.2.10 80");
+    test.pass(2s);
+    REQUIRE(test.update());
+    CHECK(color_at(test, "#target .ring") == "rgb(150, 238, 228)");
+    test.pass(45s);
+    REQUIRE(test.update());
+    CHECK(color_at(test, "#target .ring") == "rgb(255, 90, 60)");
+    CHECK(color_at(test, "#you .ring") == "rgb(150, 238, 228)");
+}
+
+TEST_CASE("the names on the city are not turned as the streets are") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    connect_with_noise(test);
+    REQUIRE(test.update());
+    for (const std::string_view label : {"#you .label", "#target .label"}) {
+        // A turned box needs 5 more units.
+        CHECK(drawn_box_at(test, label).height - box_at(test, label).height < 2.5F);
+    }
 }
 
 TEST_CASE("the route goes from the player to the connected computer, with their names") {
@@ -288,12 +336,13 @@ TEST_CASE("the panel of the trace covers nothing else") {
     }
 }
 
-TEST_CASE("the player sees the full route in a window with the form of the city") {
+TEST_CASE("the player sees the full route, but not in a window with less width than 16:10") {
     const TestScreen test;
     REQUIRE(test.screen != nullptr);
     connect_with_noise(test);
     for (const screen::Size size : {
              screen::Size{.width = 1280, .height = 720},
+             screen::Size{.width = 1920, .height = 1200},
              screen::Size{.width = 3440, .height = 1440},
          }) {
         REQUIRE(test.update(size.width, size.height));
@@ -301,4 +350,14 @@ TEST_CASE("the player sees the full route in a window with the form of the city"
         CHECK(!overlap(drawn_box_at(test, "#you .ring"), box_at(test, "#panel")));
         CHECK(target.x + target.width < size.width);
     }
+}
+
+TEST_CASE("the player sees the target of the route also in a window of 4:3") {
+    const TestScreen test;
+    REQUIRE(test.screen != nullptr);
+    connect_with_noise(test);
+    REQUIRE(test.update(1280.0F, 960.0F));
+    const rkui_rect label = drawn_box_at(test, "#target .label");
+    CHECK(label.x + label.width < 1280.0F);
+    CHECK(!overlap(drawn_box_at(test, "#target .ring"), box_at(test, "#panel")));
 }

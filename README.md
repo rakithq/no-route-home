@@ -3,7 +3,7 @@
 **A hacking game for Windows and Linux. Type commands in a shell, write your own
 scripts, and get out before the trace finds you.**
 
-![A shell panel in front of the map of a city at night: the player scans a computer, connects to it and copies a file](docs/images/shell.png)
+![A shell panel in front of the map of a city at night: the player scans a computer, connects to it and copies a file, while a trace starts and a red line on the city comes nearer](docs/images/shell.png)
 
 > **Status: the start.** There is no mission to play yet. The program opens a window
 > with a shell, where you can go through the files of your laptop, read them, search

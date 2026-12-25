@@ -7,6 +7,7 @@
 #include "test_screen.hpp"
 #include "test_texts.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -176,11 +177,13 @@ TEST_CASE("the parts of a millisecond in the time of the frames are not lost") {
 TEST_CASE("the city fills the window, also a high one") {
     const TestScreen test;
     REQUIRE(test.screen != nullptr);
-    for (const float height : {720.0F, 1400.0F}) {
-        REQUIRE(test.update(1280.0F, height));
+    constexpr float width = 1280.0F;
+    for (const float height : {500.0F, 720.0F, 1400.0F}) {
+        REQUIRE(test.update(width, height));
         REQUIRE(test.find_all("#city").size() == 1);
         const rkui_rect city = test.box_of(test.find_all("#city")[0]);
-        CHECK(city.x == 0.0F);
+        // With not enough width, the west of the city is cut off, behind the shell.
+        CHECK(std::abs(city.x - std::min(0.0F, width - city.width)) < 1.0F);
         CHECK(city.y == 0.0F);
         CHECK(std::abs(city.height - height) < 1.0F);
         // The picture keeps its form.

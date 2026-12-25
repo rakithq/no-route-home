@@ -25,7 +25,7 @@ wait.done = Waited {seconds} s
 wait.not_a_time = {command}: "{word}" is not a whole number of seconds from 1 to {most}
 wait.no_task = {command}: no task runs, so type a number of seconds
 wait.trace_near = {command}: no more waiting, the trace finds you in {seconds} s
-# The connection closed, so this copy stopped.
+# The connection closed, so this task stopped.
 task.stopped_too = [{number}] stopped: {line}
 
 file.missing = {command}: "{file}" does not exist
@@ -96,7 +96,7 @@ rm.more = It deletes one file, not a folder. You cannot get it back.
 scan.usage = {command} address
 scan.help = Shows the ports of a computer, and the way in
 scan.more = It needs some seconds. Ctrl+C stops it, but not with &.
-scan.noise = Noisy during a connection: it starts a trace. So scan before it.
+scan.noise = Noisy during a connection, and after a trace started. Scan first.
 connect.usage = {command} address port [-u user] [-p password]
 connect.help = Opens a connection to a port of a computer
 connect.more = You then work on that computer. An open port needs no login.

@@ -12,8 +12,9 @@ body { margin: 0; background-color: #0b131d; color: #f3e9dc; font-family: "Barlo
 
 /* scripts/draw-city.py draws the picture. It always has the height of the window.
  * Its right side is the lake, with the color of the body, so a very wide window
- * shows more of the lake. */
-#city { position: absolute; left: 0; top: 0; width: 177.7778vh; height: 100vh;
+ * shows more of the lake. In a window with less width than the picture, the right sides
+ * are together, because the shell is in front of the left side. */
+#city { position: absolute; left: min(0px, calc(100vw - 177.7778vh)); top: 0; width: 177.7778vh; height: 100vh;
         background-image: url(city.png); background-size: 100% 100%; }
 
 /* The route is on the streets of the picture: scripts/draw-city.py turns them by the same
@@ -57,7 +58,7 @@ body { margin: 0; background-color: #0b131d; color: #f3e9dc; font-family: "Barlo
 #trace { position: absolute; right: 2rem; top: 5.75rem; width: 20.75rem; box-sizing: border-box;
          padding: 1rem 1.25rem; border-radius: 0.25rem; background-color: #130e16; }
 /* In a window with not enough width for both panels, this one is below the shell. */
-@media (max-aspect-ratio: 7/5) { #trace { left: 2rem; right: auto; top: 47.25rem; } }
+@media (max-aspect-ratio: 7/5) { #trace { top: 47.25rem; } }
 #no-trace { font-family: "Barlow Condensed"; font-weight: 600; font-size: 1.5rem;
             line-height: 1.875rem; color: #927f8b; }
 #trace-top { display: flex; align-items: baseline; justify-content: space-between;

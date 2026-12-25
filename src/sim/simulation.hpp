@@ -172,8 +172,8 @@ class Simulation {
         // The parts of its way that it does in each millisecond: 2 at the start, and 1 more
         // for each noisy command. Thus each one adds half of the first speed.
         std::int64_t speed = 0;
-        std::int64_t full_way = 0;
-        std::int64_t way_left = full_way;
+        std::int64_t length = 0;
+        std::int64_t way_left = length;
     };
     struct Connection {
         Computer* computer;

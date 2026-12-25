@@ -17,17 +17,25 @@ namespace no_route_home::app {
 
 namespace {
 
+// Two searches, one on the laptop and one on the practice computer.
+constexpr std::string_view laptop_line = "cat notes.txt|grep light";
+constexpr std::string_view practice_line = "cat readme.txt|grep user";
+constexpr int frames_of_line = static_cast<int>(laptop_line.size()) + 1;
+static_assert(practice_line.size() == laptop_line.size());
+static_assert(frames_of_action % frames_of_line == 0, "the last frame has to be Enter");
+
 // One character in each frame, and then Enter.
-void type_lines(screen::Screen& screen, int frame) {
-    constexpr std::string_view line = "cat notes.txt|grep light";
-    constexpr int frames_of_line = static_cast<int>(line.size()) + 1;
-    static_assert(frames_of_action % frames_of_line == 0, "the last frame has to be Enter");
+void type(screen::Screen& screen, int frame, std::string_view line) {
     const auto place = static_cast<std::size_t>(frame % frames_of_line);
     if (place < line.size()) {
         screen.type(line.substr(place, 1));
     } else {
         screen.enter();
     }
+}
+
+void type_lines(screen::Screen& screen, int frame) {
+    type(screen, frame, laptop_line);
 }
 
 // Almost a full panel of new rows in each frame.
@@ -83,13 +91,13 @@ void run_trace(screen::Screen& screen, int frame) {
         screen.type("connect 192.0.2.10 21 -u guest");
         screen.enter();
         // Two seconds, until the connection is open.
-        constexpr std::chrono::milliseconds longest{250};
-        constexpr int steps = 8;
-        for (int step = 0; step < steps; ++step) {
-            screen.advance(longest);
+        constexpr std::chrono::milliseconds longest_frame{250};
+        constexpr int frames = 8;
+        for (int count = 0; count < frames; ++count) {
+            screen.advance(longest_frame);
         }
     }
-    type_lines(screen, frame);
+    type(screen, frame, practice_line);
 }
 
 } // namespace

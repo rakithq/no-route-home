@@ -79,6 +79,15 @@ struct TestScreen {
         return {text.data(), length};
     }
 
+    [[nodiscard]] std::string style_of(rkui_element element, std::string_view property) const {
+        std::array<char, 64> value{};
+        std::size_t length = 0;
+        CHECK(rkui_element_get_computed_style(screen->ui(), element, property.data(),
+                                              property.size(), value.data(), value.size(),
+                                              &length) == RKUI_OK);
+        return {value.data(), std::min(length, value.size())};
+    }
+
     // The text of each row of the shell, from the top. A row with the caret has
     // one space at its end.
     [[nodiscard]] std::vector<std::string> rows() const {
