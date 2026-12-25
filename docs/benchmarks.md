@@ -40,7 +40,8 @@ The times of each action, in milliseconds:
 | 3 | scrolling | 3.756 | 4.439 | 4.686 |
 | 3 | all | 2.675 | 5.333 | 8.487 |
 
-Run 3 was slower, and the cause is not known.
+Run 3 was slower, and the cause is not known. The action "trace" is newer than these
+results: the laptop did not measure it yet.
 
 - **Hardware:** Intel Core Ultra 5 225U (12 cores, 14 threads), 15 GB of usable memory,
   integrated Intel Graphics (Arrow Lake-U), built-in display with 1920x1200 at 60 Hz.
@@ -61,15 +62,17 @@ cmake --workflow --preset release
 build/release/game/no-route-home --measure times.csv
 ```
 
-A window opens, and the program plays three actions of 600 frames each:
+A window opens, and the program plays four actions of 600 frames each:
 
 - **typing**: one character in each frame. After 24 characters, Enter runs the line, which
   searches in a file with a pipe.
 - **output**: `cat notes.txt` in each frame, so each frame has almost a full panel of new
   lines.
 - **scrolling**: three rows in each frame, to older output and back.
+- **trace**: the same typing during a trace, so the clock, the bar and the red line on the
+  city also change.
 
-On a display with 60 pictures per second, this needs about 30 seconds. The file has the
+On a display with 60 pictures per second, this needs about 40 seconds. The file has the
 version and the graphics card, a summary for each action, and then the time of each frame. In the summary,
 `slow_frames` counts the frames of 16.7 ms or more, and `p99_ms` is the time that 99 of
 100 frames do not go over.

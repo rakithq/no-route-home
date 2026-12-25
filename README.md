@@ -8,7 +8,8 @@ scripts, and get out before the trace finds you.**
 > **Status: the start.** There is no mission to play yet. The program opens a window
 > with a shell, where you can go through the files of your laptop, read them, search
 > in them and delete them. You can also scan a practice computer, connect to it and copy
-> files, also in the background. The [spec of the first milestone](docs/specs/m1-first-trace.md) tells what comes next.
+> files, also in the background, while a trace looks for you. The
+> [spec of the first milestone](docs/specs/m1-first-trace.md) tells what comes next.
 
 The game is not a tool for real attacks. All computers in it are fake, and it
 has no network code at all. A test checks this
@@ -93,11 +94,28 @@ other task one part. `wait` moves the time forward until a task finishes, and `w
 [An ADR](docs/adr/0002-fixed-steps-and-whole-numbers.md) tells how the game counts the
 time.
 
+A computer can start a trace, which looks for you while you are connected:
+
+```text
+connect 192.0.2.10 21 -u guest
+scan 192.0.2.10 &
+wait
+disconnect
+```
+
+![A noisy way in starts a trace: the line on the city becomes red from the target, a scan makes the clock faster, and disconnect stops it](docs/images/trace.gif)
+
+The trace of the practice computer starts after 45 seconds, or at the first noise, and
+needs 60 seconds. A weak port, a `scan` and a wrong login make noise. More noise makes
+it faster. The line on the city becomes red from the target to you. When all of it
+is red, the trace found you, and the computer closes the connection. After `disconnect`,
+the trace stands still until you connect again. In the last 15 seconds, `wait` does nothing.
+
 | Option | What it does |
 | --- | --- |
 | `--version` | Writes the version and ends. On Windows, a command prompt shows it only through a pipe: `no-route-home --version \| more` |
 | `--screenshot shell.png` | Saves a picture of the first screen, with no window. On Linux, it also needs a display, for example from `xvfb-run` |
-| `--measure times.csv` | Types, shows new output and scrolls for about 30 seconds, and writes the time of each frame. [docs/benchmarks.md](docs/benchmarks.md) has the speed targets and the results |
+| `--measure times.csv` | Types, shows new output, scrolls and runs a trace for about 40 seconds, and writes the time of each frame. [docs/benchmarks.md](docs/benchmarks.md) has the speed targets and the results |
 
 `cmake --workflow --preset headless` builds and tests only the parts that need no window.
 It needs no SDL3 and downloads nothing. `cmake --list-presets` shows the other presets,

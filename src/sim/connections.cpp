@@ -37,13 +37,22 @@ std::uint64_t kilobytes_of(const File& file) {
     return (std::get<std::string>(file.content).size() + bytes_of_kilobyte - 1) / bytes_of_kilobyte;
 }
 
+// Null when no service waits on the port.
+const Service* find_service(const Computer& computer, std::uint16_t port) {
+    const auto found = std::ranges::find(computer.services, port, &Service::port);
+    return found == computer.services.end() ? nullptr : &*found;
+}
+
 } // namespace
 
 Simulation::Result<Simulation::SlowWork> Simulation::scan(const Call& call) {
+    const Computer* const computer = find_computer(call.values.front());
+    const bool counted = computer != nullptr && make_noise(*computer);
     return SlowWork{
         .units = mission_.work.scan,
         .finish = [address = call.values.front()](
                       Simulation& game) { return game.list_services(address); },
+        .noisy_for = counted ? nullptr : computer,
     };
 }
 
@@ -111,6 +120,14 @@ Simulation::Result<Simulation::SlowWork> Simulation::connect(const Call& call) {
         return std::unexpected(
             net_message(Key{"connect.open_already"}, "connect", connection_->computer->address));
     }
+    // A wrong login is noisy from its start, and the player sees the answer at its end.
+    if (const Computer* const computer = find_computer(words->address); computer != nullptr) {
+        const Service* const service = find_service(*computer, words->port);
+        if (service != nullptr &&
+            let_in(*computer, *service, *words) == std::unexpected(Refusal::wrong_login)) {
+            make_noise(*computer);
+        }
+    }
     return SlowWork{
         .units = mission_.work.connect,
         .finish = [words =
@@ -162,8 +179,8 @@ Simulation::Result<Simulation::Lines> Simulation::open_connection(const ConnectW
     if (computer == nullptr) {
         return std::unexpected(net_message(Key{"net.no_computer"}, "connect", words.address));
     }
-    const auto service = std::ranges::find(computer->services, words.port, &Service::port);
-    if (service == computer->services.end()) {
+    const Service* const service = find_service(*computer, words.port);
+    if (service == nullptr) {
         return std::unexpected(texts_.get(Key{"connect.no_port"},
                                           {
                                               {.place = "command", .text = "connect"},
@@ -171,35 +188,48 @@ Simulation::Result<Simulation::Lines> Simulation::open_connection(const ConnectW
                                               {.place = "port", .text = std::to_string(words.port)},
                                           }));
     }
-    const Result<const User*> user = let_in(*computer, *service, words);
-    if (!user) {
-        return std::unexpected(user.error());
+    const std::expected<Entry, Refusal> entry = let_in(*computer, *service, words);
+    if (!entry) {
+        const Key key = entry.error() == Refusal::login_needed ? Key{"connect.login_needed"}
+                                                               : Key{"connect.wrong_login"};
+        return std::unexpected(texts_.get(key, {{.place = "command", .text = "connect"}}));
     }
-    connection_ = Connection{.computer = computer, .user = *user, .folder = (*user)->home};
-    write_log(*computer, **user);
-    std::string message =
-        texts_.get(Key{"connect.done"}, {
-                                            {.place = "user", .text = (*user)->name},
-                                            {.place = "address", .text = words.address},
-                                        });
-    return Lines{line_of(std::move(message))};
+    const User& user = *entry->user;
+    connection_ = Connection{.computer = computer, .user = &user, .folder = user.home};
+    last_computer_ = computer;
+    write_log(*computer, user);
+    // This line comes before the one about a trace that starts now. No command reads the
+    // output of a connect.
+    new_lines_.push_back(
+        line_of(texts_.get(Key{"connect.done"}, {
+                                                    {.place = "user", .text = user.name},
+                                                    {.place = "address", .text = words.address},
+                                                })));
+    if (entry->noisy) {
+        make_noise(*computer);
+    }
+    for (Task& task : tasks_) {
+        if (task.slow_work.noisy_for == computer) {
+            make_noise(*computer);
+            task.slow_work.noisy_for = nullptr;
+        }
+    }
+    return {};
 }
 
-Simulation::Result<const User*> Simulation::let_in(const Computer& computer, const Service& service,
-                                                   const ConnectWords& words) const {
-    const bool as_guest =
-        service.access == Access::open || (service.access == Access::weak && words.user == guest);
+std::expected<Simulation::Entry, Simulation::Refusal>
+Simulation::let_in(const Computer& computer, const Service& service, const ConnectWords& words) {
+    const bool by_weakness = service.access == Access::weak && words.user == guest;
+    const bool as_guest = service.access == Access::open || by_weakness;
     if (!as_guest && (!words.user || !words.password)) {
-        return std::unexpected(
-            texts_.get(Key{"connect.login_needed"}, {{.place = "command", .text = "connect"}}));
+        return std::unexpected(Refusal::login_needed);
     }
     const std::string_view name = as_guest ? guest : std::string_view(*words.user);
     const auto user = std::ranges::find(computer.users, name, &User::name);
     if (user == computer.users.end() || (!as_guest && user->password != words.password)) {
-        return std::unexpected(
-            texts_.get(Key{"connect.wrong_login"}, {{.place = "command", .text = "connect"}}));
+        return std::unexpected(Refusal::wrong_login);
     }
-    return &*user;
+    return Entry{.user = &*user, .noisy = by_weakness};
 }
 
 void Simulation::write_log(Computer& computer, const User& user) const {

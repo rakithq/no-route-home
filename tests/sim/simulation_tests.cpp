@@ -313,8 +313,8 @@ TEST_CASE("help lists each command in one line, and tells how to learn more") {
                                   "c[cat          ]n[cat.help]/"
                                   "c[grep         ]n[grep.help]/"
                                   "c[rm           ]n[rm.help]/"
-                                  "c[scan         ]n[scan.help]/"
-                                  "c[connect      ]n[connect.help]/"
+                                  "c[scan         ]n[scan.help]w[   help.noisy]/"
+                                  "c[connect      ]n[connect.help]w[   help.noisy]/"
                                   "c[disconnect   ]n[disconnect.help]/"
                                   "c[get          ]n[get.help]/"
                                   "c[tasks        ]n[tasks.help]/"
@@ -328,6 +328,13 @@ TEST_CASE("help with a command shows how to use it, with an example") {
     Simulation game = start();
     CHECK(answer(game, "help ls") ==
           "c[ls [FOLDER]]/n[Lists]/n[No folder, no problem]/d[Such as ]c[ls music]/");
+}
+
+TEST_CASE("help with a noisy command also tells when it is noisy") {
+    Simulation game = start();
+    CHECK(answer(game, "help scan") == "c[scan.usage]/n[scan.help]/n[scan.more]/w[scan.noise]/"
+                                       "d[Such as ]c[scan 192.0.2.10]/");
+    CHECK(answer(game, "help connect | grep noise") == "w[connect.noise]/");
 }
 
 TEST_CASE("help with a wrong command or too many words gives a warning") {

@@ -13,7 +13,7 @@ function(no_route_home_add_test name)
 endfunction()
 
 no_route_home_add_test(no_route_home_sim_tests
-    SOURCES sim/clock_tests.cpp sim/complete_tests.cpp sim/connection_tests.cpp sim/simulation_tests.cpp sim/task_tests.cpp sim/texts_tests.cpp sim/version_tests.cpp
+    SOURCES sim/clock_tests.cpp sim/complete_tests.cpp sim/connection_tests.cpp sim/simulation_tests.cpp sim/task_tests.cpp sim/texts_tests.cpp sim/trace_tests.cpp sim/version_tests.cpp
     LIBRARIES no_route_home_sim)
 target_compile_definitions(no_route_home_sim_tests PRIVATE
     "EXPECTED_VERSION=\"${PROJECT_VERSION}\"")
@@ -34,7 +34,7 @@ target_compile_definitions(no_route_home_text_keys_tests PRIVATE
 
 if(NO_ROUTE_HOME_BUILD_APP)
     no_route_home_add_test(no_route_home_screen_tests
-        SOURCES screen/screen_tests.cpp
+        SOURCES screen/route_tests.cpp screen/screen_tests.cpp screen/trace_screen_tests.cpp
         LIBRARIES no_route_home_screen no_route_home_mission)
     target_compile_definitions(no_route_home_screen_tests PRIVATE
         "NO_ROUTE_HOME_TEST_FILES=\"${CMAKE_CURRENT_BINARY_DIR}/files\"")

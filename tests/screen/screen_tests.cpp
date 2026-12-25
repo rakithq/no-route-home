@@ -248,8 +248,14 @@ TEST_CASE("each line of the help fits in one row of the panel") {
         REQUIRE(test.screen != nullptr);
         test.run("help " + std::string(command));
         REQUIRE(test.update());
-        // The typed line, the help and the prompt. The panel has 17 rows.
-        CHECK(test.rows().size() == (command.empty() ? 1 + 15 + 1 : 1 + 4 + 1));
+        // The typed line, the help and the prompt. The panel has 17 rows. The noisy commands
+        // have one more line.
+        const bool noisy = command == "scan" || command == "connect";
+        std::size_t lines = noisy ? 5 : 4;
+        if (command.empty()) {
+            lines = 15;
+        }
+        CHECK(test.rows().size() == 1 + lines + 1);
         CHECK(test.rows().front().starts_with("kite@laptop:~$ help"));
         CHECK(test.problems.empty());
     }

@@ -3,6 +3,7 @@
 #include "command_line/command_line.hpp"
 #include "rakit_ui.h"
 #include "rakit_ui_desktop.h"
+#include "screen/route.hpp"
 #include "sim/output.hpp"
 #include "sim/simulation.hpp"
 #include "sim/texts.hpp"
@@ -79,6 +80,19 @@ command_line::Line to_command_line(const sim::Line& line) {
     return result;
 }
 
+rkui_binding to_binding(const char* text) noexcept {
+    rkui_binding binding{};
+    binding.struct_size = sizeof(binding);
+    binding.type = RKUI_BINDING_STRING;
+    binding.data = text;
+    return binding;
+}
+
+void bind_to_item(rkui_item* item, std::string_view name, const char* text) {
+    const rkui_binding binding = to_binding(text);
+    rkui_item_bind(item, name.data(), name.size(), &binding);
+}
+
 void* allocate(void* /*user_data*/, std::size_t size, std::size_t alignment,
                rkui_memory_tag /*tag*/) {
     return ::operator new(size, std::align_val_t{alignment}, std::nothrow);
@@ -107,7 +121,15 @@ std::expected<std::unique_ptr<Screen>, std::string> Screen::create(ScreenOptions
 Screen::Screen(ScreenOptions options)
     : assets_folder_(std::move(options.assets_folder)), textures_(options.textures),
       texts_(options.texts), report_(std::move(options.report)),
-      laptop_name_(options.mission.laptop.name), laptop_address_(options.mission.laptop.address),
+      laptop_crossing_(options.mission.laptop.crossing), laptop_name_(options.mission.laptop.name),
+      laptop_address_(options.mission.laptop.address),
+      words_({
+          .no_trace = options.texts.get(sim::Key{"trace.none"}),
+          .time_left = options.texts.get(sim::Key{"trace.left"}),
+          .stopped = options.texts.get(sim::Key{"trace.stopped"}),
+          .you = options.texts.get(sim::Key{"route.you"}),
+      }),
+      laptop_place_(place_of(options.mission.laptop.crossing)),
       simulation_(std::move(options.mission), std::move(options.texts)),
       command_line_(panel, {
                                .typed = style_number(sim::Style::command),
@@ -140,25 +162,68 @@ bool Screen::create_ui() {
 
 bool Screen::load_document() {
     constexpr std::string_view model_name = "shell";
-    constexpr std::string_view list_name = "rows";
-    rkui_binding rows{};
-    rows.struct_size = sizeof(rows);
-    rows.type = RKUI_BINDING_LIST;
-    rows.list = {.user_data = this, .count = count_rows, .bind_item = bind_row};
     const std::string path = assets_folder_ + "ui/shell.html";
     return rkui_model_create(ui(), model_name.data(), model_name.size(), &model_) == RKUI_OK &&
-           bind_text("name", laptop_name_) && bind_text("address", laptop_address_) &&
-           show_clock() &&
-           rkui_model_bind(ui(), model_, list_name.data(), list_name.size(), &rows) == RKUI_OK &&
+           bind_words() && show_clock() && show_trace() && bind_flag("connected", connected_) &&
+           bind_flag("trace_started", trace_started_) &&
+           bind_flag("trace_stopped", trace_stopped_) &&
+           bind_list("rows", {.user_data = this, .count = count_rows, .bind_item = bind_row}) &&
+           bind_list("legs", {.user_data = this, .count = count_legs, .bind_item = bind_leg}) &&
            rkui_document_load(ui(), path.data(), path.size(), &document_) == RKUI_OK;
 }
 
+bool Screen::bind(std::string_view name, const rkui_binding& binding) const {
+    return rkui_model_bind(ui(), model_, name.data(), name.size(), &binding) == RKUI_OK;
+}
+
 bool Screen::bind_text(std::string_view name, const std::string& text) const {
+    return bind(name, to_binding(text.c_str()));
+}
+
+bool Screen::bind_flag(std::string_view name, const bool& value) const {
     rkui_binding binding{};
     binding.struct_size = sizeof(binding);
-    binding.type = RKUI_BINDING_STRING;
-    binding.data = text.c_str();
-    return rkui_model_bind(ui(), model_, name.data(), name.size(), &binding) == RKUI_OK;
+    binding.type = RKUI_BINDING_BOOLEAN;
+    binding.data = &value;
+    return bind(name, binding);
+}
+
+bool Screen::bind_list(std::string_view name, const rkui_list& list) const {
+    rkui_binding binding{};
+    binding.struct_size = sizeof(binding);
+    binding.type = RKUI_BINDING_LIST;
+    binding.list = list;
+    return bind(name, binding);
+}
+
+bool Screen::bind_words() const {
+    return bind_text("name", laptop_name_) && bind_text("address", laptop_address_) &&
+           bind_text("no_trace", words_.no_trace) && bind_text("time_left", words_.time_left) &&
+           bind_text("stopped", words_.stopped) && bind_text("you", words_.you) &&
+           bind_text("you_place", laptop_place_);
+}
+
+bool Screen::show_text(std::string_view name, std::string& place, std::string text) const {
+    place = std::move(text);
+    return bind_text(name, place);
+}
+
+bool Screen::show_trace() {
+    trace_started_ = trace_.state != sim::TraceState::quiet;
+    trace_stopped_ = trace_.state == sim::TraceState::stopped;
+    // Rounded up, so that the clock shows 0 only when the trace found the player.
+    const auto time_left = std::chrono::ceil<std::chrono::seconds>(trace_.time_left);
+    constexpr double all = 100.0;
+    connected_ = connection_.has_value();
+    const sim::OpenConnection target = connection_.value_or(sim::OpenConnection{});
+    route_ =
+        connected_ ? make_route(laptop_crossing_, target.crossing, trace_.way) : std::vector<Leg>{};
+    return show_text("trace_clock", trace_clock_, std::format("{:%M:%S}", time_left)) &&
+           show_text("trace_done", trace_done_,
+                     std::format("width: {:.2f}%", all * trace_.way / sim::full_way)) &&
+           show_text("target_name", target_name_, target.name) &&
+           show_text("target_address", target_address_, target.address) &&
+           show_text("target_place", target_place_, place_of(target.crossing));
 }
 
 bool Screen::show_clock() {
@@ -246,7 +311,7 @@ void Screen::advance(std::chrono::nanoseconds elapsed) {
 
 std::expected<void, std::string> Screen::update(Size size, float delta_time) {
     fill_rows();
-    if (!show_clock()) {
+    if (!show_clock() || !show_trace()) {
         return std::unexpected(texts_.get(sim::Key{"error.screen"}));
     }
     rkui_viewport viewport{};
@@ -280,6 +345,8 @@ void Screen::read_simulation() {
     command_line_.set_progress(to_command_line(reading.progress));
     busy_ = !reading.progress.empty();
     now_ = reading.now;
+    connection_ = reading.connection;
+    trace_ = reading.trace;
 }
 
 void Screen::fill_rows() {
@@ -325,16 +392,20 @@ void Screen::bind_row(void* user_data, std::uint32_t index, rkui_item* item) {
     const Row& row = static_cast<const Screen*>(user_data)->rows_[index];
     // Each place needs a value, so a row with fewer parts has empty ones.
     for (std::size_t part = 0; part < panel_parts; ++part) {
-        rkui_binding binding{};
-        binding.struct_size = sizeof(binding);
-        binding.type = RKUI_BINDING_STRING;
-        const std::string text = std::format("text{}", part);
-        binding.data = part < row.size() ? row[part].text.c_str() : "";
-        rkui_item_bind(item, text.data(), text.size(), &binding);
-        const std::string style = std::format("style{}", part);
-        binding.data = part < row.size() ? row[part].style : "";
-        rkui_item_bind(item, style.data(), style.size(), &binding);
+        const bool used = part < row.size();
+        bind_to_item(item, std::format("text{}", part), used ? row[part].text.c_str() : "");
+        bind_to_item(item, std::format("style{}", part), used ? row[part].style : "");
     }
+}
+
+std::uint32_t Screen::count_legs(void* user_data) {
+    return static_cast<std::uint32_t>(static_cast<const Screen*>(user_data)->route_.size());
+}
+
+void Screen::bind_leg(void* user_data, std::uint32_t index, rkui_item* item) {
+    const Leg& leg = static_cast<const Screen*>(user_data)->route_[index];
+    bind_to_item(item, "place", leg.place.c_str());
+    bind_to_item(item, "red", leg.red.c_str());
 }
 
 } // namespace no_route_home::screen

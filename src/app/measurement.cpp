@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <format>
 #include <ranges>
@@ -74,6 +75,23 @@ template <class Frames> std::string summary_of(std::string_view name, const Fram
                        value_at(times, half), value_at(times, almost_all), times.back());
 }
 
+// A running trace moves the clock, the bar and the route in each frame. The player types at
+// the same time, because the player has to be fast then.
+void run_trace(screen::Screen& screen, int frame) {
+    if (frame == 0) {
+        // The noise of this port starts the trace of the practice computer.
+        screen.type("connect 192.0.2.10 21 -u guest");
+        screen.enter();
+        // Two seconds, until the connection is open.
+        constexpr std::chrono::milliseconds longest{250};
+        constexpr int steps = 8;
+        for (int step = 0; step < steps; ++step) {
+            screen.advance(longest);
+        }
+    }
+    type_lines(screen, frame);
+}
+
 } // namespace
 
 std::span<const Action> measured_actions() noexcept {
@@ -81,6 +99,7 @@ std::span<const Action> measured_actions() noexcept {
         Action{.name = "typing", .run = type_lines},
         Action{.name = "output", .run = show_output},
         Action{.name = "scrolling", .run = scroll_rows},
+        Action{.name = "trace", .run = run_trace},
     };
     return actions;
 }

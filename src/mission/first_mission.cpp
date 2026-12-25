@@ -22,6 +22,15 @@ constexpr const char* notes = "Things to do\n"
                               "\n"
                               "Never write a password in a file. Also not in this one.\n";
 
+// Two places on the city, with no panel of the screen in front of them.
+constexpr sim::Crossing place_of_laptop{.column = 17, .row = 16};
+constexpr sim::Crossing place_of_practice{.column = 22, .row = 10};
+
+constexpr sim::TraceNumbers trace_of_practice{
+    .start_delay = std::chrono::seconds{45},
+    .length = std::chrono::seconds{60},
+};
+
 sim::Computer laptop() {
     const sim::Folder music{
         .name = "music",
@@ -66,6 +75,7 @@ sim::Computer laptop() {
                 },
             },
         .services = {},
+        .crossing = place_of_laptop,
     };
 }
 
@@ -127,6 +137,8 @@ sim::Computer practice() {
             },
         .services = services,
         .log_folder = "/log",
+        .trace = trace_of_practice,
+        .crossing = place_of_practice,
     };
 }
 

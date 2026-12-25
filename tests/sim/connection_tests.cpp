@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cstddef>
 #include <format>
+#include <optional>
 #include <random>
 #include <span>
 #include <string>
@@ -133,7 +134,8 @@ TEST_CASE("connect with the user and the password works where a login is necessa
 
 TEST_CASE("a weak service takes guest without a password") {
     Simulation game = start_with_depot();
-    CHECK(slow_answer(game, "connect 192.0.2.20 21 -u guest", 2s) == "n[guest is on 192.0.2.20]/");
+    CHECK(slow_answer(game, "connect 192.0.2.20 21 -u guest", 2s) ==
+          "n[guest is on 192.0.2.20]/w[trace!]/");
     CHECK(show(game.read().prompt) == "p[guest@depot:~$ ]");
 }
 
@@ -216,7 +218,23 @@ TEST_CASE("the file commands work on the connected computer, with the rights of 
 TEST_CASE("scan works during a connection") {
     Simulation game = start_with_depot();
     CHECK(slow_answer(game, "connect 192.0.2.20 80", 2s) == "n[guest is on 192.0.2.20]/");
-    CHECK(slow_answer(game, "scan 192.0.2.20", 8s) == depot_ports);
+    CHECK(slow_answer(game, "scan 192.0.2.20", 8s) == "w[trace!]/" + std::string(depot_ports));
+}
+
+TEST_CASE("the reading has the open connection, with its place in the city") {
+    Simulation game = start_with_depot();
+    game.run("connect 192.0.2.20 80");
+    game.advance(1990ms);
+    CHECK(!game.read().connection);
+    game.advance(10ms);
+    const std::optional<OpenConnection> connection = game.read().connection;
+    REQUIRE(connection.has_value());
+    CHECK(connection->name == "depot");
+    CHECK(connection->address == "192.0.2.20");
+    CHECK(connection->crossing.column == 21);
+    CHECK(connection->crossing.row == 7);
+    game.run("disconnect");
+    CHECK(!game.read().connection);
 }
 
 TEST_CASE("each new connection writes one log with the time, the user and the laptop") {
