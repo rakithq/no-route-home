@@ -59,6 +59,22 @@ can come from different runs:
 | trace | 2.493 | 3.650 | 5.286 |
 | all | 2.236 | 3.464 | 5.286 |
 
+### From the folder of a player
+
+Commit `a7044eb`, on 2026-12-25, on the same laptop. The game ran from its unpacked archive
+and not from the build folder. All targets are met in all three runs. No frame needed
+16.7 ms or more. The slowest start needed 92.7 ms, and the program used 91.9 MB.
+
+Each number is the slowest one of the three runs, in milliseconds:
+
+| Action | Median | 99 of 100 | Slowest |
+| --- | --- | --- | --- |
+| typing | 2.399 | 3.706 | 4.787 |
+| output | 2.212 | 3.146 | 3.801 |
+| scrolling | 2.585 | 3.730 | 4.423 |
+| trace | 2.886 | 4.060 | 6.389 |
+| all | 2.498 | 3.865 | 6.389 |
+
 ### The laptop
 
 - **Hardware:** Intel Core Ultra 5 225U (12 cores, 14 threads), 15 GB of usable memory,

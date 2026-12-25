@@ -103,6 +103,18 @@ starts the mission again, and the Up key still has your old commands.
 | `--screenshot shell.png` | Saves a picture of the first screen, with no window. On Linux, it also needs a display, for example from `xvfb-run` |
 | `--measure times.csv` | Types, shows new output, scrolls and runs a trace for about 40 seconds, and writes the time of each frame. [docs/benchmarks.md](docs/benchmarks.md) has the speed targets and the results |
 
+**A folder to copy to a different computer:** this command makes an archive in
+`build/release`, a ZIP file on Windows and a `.tar.gz` file on Linux. Run it in the same
+command prompt as the build.
+
+```sh
+cmake --build --preset release --target package
+```
+
+The folder in the archive has the program, SDL3, the assets, all licenses and a short note
+on how to start. The computer needs only a graphics driver for Vulkan. On Linux, its system
+must be as new as the one that built the program.
+
 `cmake --workflow --preset headless` builds and tests only the parts that need no window.
 It needs no SDL3 and downloads nothing. `cmake --list-presets` shows the other presets,
 for example `debug` and `sanitize` (`sanitize-msvc` on Windows).
@@ -131,6 +143,7 @@ The code has five parts, and [an ADR](docs/adr/0001-five-parts.md) gives the rea
 | [src/command_line](src/command_line) | The line that the player edits, and the output lines above it |
 | [src/screen](src/screen) | Connects the simulation and the command line to the UI |
 | [src/app](src/app) | The program: window, graphics card, input, files and options |
+| [package](package) | The note and the license of SDL3 for the folder that a player gets. [cmake/Package.cmake](cmake/Package.cmake) makes the folder |
 | [assets](assets) | The UI documents, the fonts, the picture of the city, and all words for the player in [text/en.txt](assets/text/en.txt) |
 | [tests](tests) | The tests. Only [type_in_window.sh](tests/app/type_in_window.sh) needs a display: CI types in the real window with it. |
 
@@ -145,4 +158,5 @@ of the Rakit libraries, but it is a program, so it uses the full standard librar
 ## License
 
 The code has the [zlib license](LICENSE). The fonts have the SIL Open Font License, and
-[assets/LICENSE.md](assets/LICENSE.md) lists them.
+[assets/LICENSE.md](assets/LICENSE.md) lists them. The program also contains libraries with
+their own licenses. Their texts are in the folder `licenses` of each archive.

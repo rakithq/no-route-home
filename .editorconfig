@@ -10,3 +10,8 @@ indent_size = 4
 
 [*.{css,html,json,yml,yaml}]
 indent_size = 2
+
+# The licenses of others stay as their authors wrote them.
+[{assets/fonts/*.txt,package/SDL3-LICENSE.txt}]
+insert_final_newline = unset
+trim_trailing_whitespace = unset
