@@ -92,7 +92,7 @@ TEST_CASE("the measured typing changes the line in each frame, and ends with an 
     const test::TestScreen test;
     REQUIRE(test.screen != nullptr);
     REQUIRE(test.update());
-    std::string before = test.rows().back();
+    std::string before = test.last_row();
     int changed = 0;
     for (int frame = 0; frame < app::frames_of_action; ++frame) {
         app::measured_actions()[0].run(*test.screen, frame);
@@ -100,7 +100,7 @@ TEST_CASE("the measured typing changes the line in each frame, and ends with an 
             continue;
         }
         REQUIRE(test.update());
-        const std::string now = test.rows().back();
+        const std::string now = test.last_row();
         changed += now == before ? 0 : 1;
         before = now;
     }
@@ -138,7 +138,7 @@ TEST_CASE("the measured trace changes the route in each frame, while the player 
         REQUIRE(test.find_all(".red").size() == 3);
         CHECK(red() > before);
         before = red();
-        const std::string line = test.rows().back();
+        const std::string line = test.last_row();
         changed_lines += line == line_before ? 0 : 1;
         line_before = line;
     }

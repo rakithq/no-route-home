@@ -98,6 +98,12 @@ struct TestScreen {
         return texts;
     }
 
+    // Empty when the shell has no row.
+    [[nodiscard]] std::string last_row() const {
+        const std::vector<std::string> texts = rows();
+        return texts.empty() ? std::string{} : texts.back();
+    }
+
     [[nodiscard]] rkui_rect box_of(rkui_element element) const {
         rkui_element_layout layout{};
         layout.struct_size = sizeof(layout);

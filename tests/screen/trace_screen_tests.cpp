@@ -159,7 +159,7 @@ TEST_CASE("the clock shows 0 only when the trace found the player") {
     CHECK(std::abs(bar_of(test) - 1.0F) < 0.001F);
     CHECK(test.rows()[test.rows().size() - 2] ==
           "! The trace found you, and 192.0.2.10 closed the connection");
-    CHECK(test.rows().back() == "kite@laptop:~$  ");
+    CHECK(test.last_row() == "kite@laptop:~$  ");
     CHECK(test.problems.empty());
 }
 
