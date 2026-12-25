@@ -7,9 +7,9 @@ This version has one short mission, no sound and no saved game.
 START
 
 Windows  Unpack the full ZIP file first. Then double-click no-route-home.exe.
-Linux    Unpack the full archive first. Then double-click no-route-home. If the
-         file manager does not start it, open a terminal in this folder and type
-         ./no-route-home
+Linux    Unpack the full archive first. Then double-click no-route-home. KDE asks
+         if you want to launch this file: select "Launch". If the file manager does
+         not start it, open a terminal in this folder and type ./no-route-home
 
 Keep all files of this folder together. The game needs a graphics driver for
 Vulkan. The Linux program needs a system that is as new as the one that built it.
