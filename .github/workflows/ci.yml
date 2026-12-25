@@ -119,13 +119,16 @@ jobs:
         timeout-minutes: 10
         run: sh scripts/install-packages.sh xvfb xdotool imagemagick mesa-vulkan-drivers
 
-      - name: Run the game
+      # The archive that a player gets, in a folder outside the build.
+      - name: Run the game from its archive
         if: matrix.run-game
         timeout-minutes: 10
         run: |
+          cmake --build --preset ${{ matrix.preset }} --target package
+          tar -xzf build/${{ matrix.preset }}/no-route-home-*-linux.tar.gz -C "$RUNNER_TEMP"
           mkdir -p pictures
           xvfb-run -a -s "-screen 0 1600x900x24" \
-            sh tests/app/type_in_window.sh build/${{ matrix.preset }}/game/no-route-home pictures
+            sh tests/app/type_in_window.sh "$RUNNER_TEMP"/no-route-home-*-linux/no-route-home pictures
 
       - name: Upload the pictures
         if: matrix.run-game && !cancelled()

@@ -12,6 +12,10 @@ option(NO_ROUTE_HOME_BUILD_APP
     "Build the screen and the app (needs SDL3, and downloads Rakit UI). OFF builds only the parts that need no window" ON)
 option(NO_ROUTE_HOME_BUILD_TESTS "Build the tests" ON)
 
+# MSVC: the C++ runtime is a part of the program, so that a player does not have
+# to install it. The libraries need the same setting, so it comes before them.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 # The libraries come before the compile settings of the game, so that the
 # warnings of the game do not apply to them.
 if(NO_ROUTE_HOME_BUILD_APP)
@@ -25,6 +29,7 @@ add_subdirectory(src/command_line)
 if(NO_ROUTE_HOME_BUILD_APP)
     add_subdirectory(src/screen)
     add_subdirectory(src/app)
+    include(Package)
 endif()
 if(NO_ROUTE_HOME_BUILD_TESTS)
     enable_testing()

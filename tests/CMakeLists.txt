@@ -53,6 +53,18 @@ if(NO_ROUTE_HOME_BUILD_APP)
             "-DPROGRAM=$<TARGET_FILE_NAME:no_route_home>"
             "-DWORK_FOLDER=${CMAKE_CURRENT_BINARY_DIR}/files/missing-text-file"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/app/missing_text_file.cmake")
+
+    if(WIN32)
+        set(sdl_library "$<TARGET_FILE_NAME:SDL3::SDL3>")
+    else()
+        set(sdl_library "$<TARGET_SONAME_FILE_NAME:SDL3::SDL3>")
+    endif()
+    add_test(NAME the_game_folder_is_complete
+        COMMAND "${CMAKE_COMMAND}" "-DBUILD_FOLDER=${PROJECT_BINARY_DIR}"
+            "-DWORK_FOLDER=${CMAKE_CURRENT_BINARY_DIR}/files/game-folder"
+            "-DPROGRAM=$<TARGET_FILE_NAME:no_route_home>" "-DSDL_LIBRARY=${sdl_library}"
+            "-DVERSION=${PROJECT_VERSION}" "-DSANITIZERS=${RAKIT_SANITIZE}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/app/game_folder.cmake")
 endif()
 
 find_package(Python3 COMPONENTS Interpreter)

@@ -1,0 +1,41 @@
+No Route Home @PROJECT_VERSION@
+
+A hacking game. All computers in it are fake, and the game has no network code.
+This version has one short mission, no sound and no saved game.
+
+
+START
+
+Windows  Unpack the full ZIP file first. Then double-click no-route-home.exe.
+Linux    Unpack the full archive first. Then double-click no-route-home. If the
+         file manager does not start it, open a terminal in this folder and type
+         ./no-route-home
+
+Keep all files of this folder together. The game needs a graphics driver for
+Vulkan. The Linux program needs a system that is as new as the one that built it.
+
+
+PLAY
+
+The panel on the bottom right shows the job. Type a command and press Enter. "help"
+shows all commands. These two are a good start:
+
+  scan 203.0.113.41
+  scan 203.0.113.40
+
+There are two ways in: one is fast and noisy, and one is quiet.
+
+Tab                 Completes a command or the name of a file
+Up, Down            Show old commands
+Page Up, Page Down  Show older output and go back
+Ctrl+C              Stops a slow command
+F11                 Changes to the full screen and back
+
+After the end screen, Enter starts the mission again. Close the window to end the
+game.
+
+
+LICENSES
+
+LICENSE has the license of the game, assets/LICENSE.md the licenses of the fonts,
+and the folder "licenses" the licenses of the libraries.
