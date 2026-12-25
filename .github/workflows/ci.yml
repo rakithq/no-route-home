@@ -89,13 +89,15 @@ jobs:
         run: echo "SDL3_ROOT=$RUNNER_TEMP/sdl3" >> "$GITHUB_ENV"
 
       # The runners have no SDL3 package, so build the pinned release once and
-      # keep it in the cache.
+      # keep it in the cache. As in the official release, SDL3.dll does not need the
+      # C++ runtime of the system, because a player can have none. A change of the
+      # options below needs a new key.
       - name: Cache SDL3
         id: sdl3-cache
         uses: actions/cache@v6
         with:
           path: ${{ env.SDL3_ROOT }}
-          key: sdl3-x11-${{ env.SDL_TAG }}-${{ matrix.os }}-${{ matrix.cc }}
+          key: sdl3-x11-own-runtime-${{ env.SDL_TAG }}-${{ matrix.os }}-${{ matrix.cc }}
 
       - name: Build SDL3
         if: steps.sdl3-cache.outputs.cache-hit != 'true'
@@ -104,6 +106,7 @@ jobs:
           git clone --depth 1 --branch "$SDL_TAG" https://github.com/libsdl-org/SDL.git "$RUNNER_TEMP/SDL"
           cmake -S "$RUNNER_TEMP/SDL" -B "$RUNNER_TEMP/SDL/build" -G Ninja \
             -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$SDL3_ROOT" \
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded \
             -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
           cmake --build "$RUNNER_TEMP/SDL/build"
           cmake --install "$RUNNER_TEMP/SDL/build"
