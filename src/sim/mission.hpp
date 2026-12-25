@@ -2,6 +2,8 @@
 // simulation reads it.
 #pragma once
 
+#include "sim/texts.hpp"
+
 #include <chrono>
 #include <cstdint>
 #include <optional>
@@ -99,6 +101,34 @@ struct Work {
     std::uint32_t connect;
 };
 
+// A file with this name is in ~/loot.
+struct FileInLoot {
+    std::string name;
+};
+
+// No log on the computer with this address shows the address of the laptop.
+struct NoLogLeft {
+    std::string address;
+};
+
+// No connection is open.
+struct NoConnection {};
+
+struct Goal {
+    Key text;
+    std::variant<FileInLoot, NoLogLeft, NoConnection> condition;
+};
+
+// What the player has to do. In each text, the name of a computer in braces is a place for
+// its address.
+struct Job {
+    Key title;
+    Key text;
+    // In their order: a goal counts only when all goals before it are done. The mission is
+    // complete when all of them are done.
+    std::vector<Goal> goals;
+};
+
 struct Mission {
     // The computer of the player. The player is its first user, so it has one or
     // more.
@@ -108,6 +138,8 @@ struct Mission {
     // The game clock at the start.
     std::chrono::local_seconds start;
     Work work;
+    // Without a job, the player cannot complete the mission.
+    std::optional<Job> job = std::nullopt;
 };
 
 } // namespace no_route_home::sim

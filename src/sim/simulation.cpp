@@ -117,6 +117,7 @@ struct Simulation::Command {
     Key usage;
     Key help;
     Key more;
+    // {address} is a place for an address.
     std::string_view example;
     // When the command is noisy. Empty for a command that is never noisy.
     std::optional<Key> noise = std::nullopt;
@@ -198,7 +199,7 @@ std::span<const Simulation::Command> Simulation::commands() noexcept {
             .usage = Key{"scan.usage"},
             .help = Key{"scan.help"},
             .more = Key{"scan.more"},
-            .example = "scan 192.0.2.10",
+            .example = "scan {address}",
             .noise = Key{"scan.noise"},
         },
         Command{
@@ -211,7 +212,7 @@ std::span<const Simulation::Command> Simulation::commands() noexcept {
             .usage = Key{"connect.usage"},
             .help = Key{"connect.help"},
             .more = Key{"connect.more"},
-            .example = "connect 192.0.2.10 80",
+            .example = "connect {address} 80",
             .noise = Key{"connect.noise"},
         },
         Command{
@@ -285,12 +286,32 @@ Simulation::Simulation(Mission mission, Texts texts)
     : mission_(std::move(mission)), texts_(std::move(texts)),
       folder_(mission_.laptop.users.front().home) {
     make_traces();
+    if (mission_.job) {
+        job_ = {
+            .title = job_text(mission_.job->title),
+            .text = job_text(mission_.job->text),
+            .goals = {},
+        };
+        for (const Goal& goal : mission_.job->goals) {
+            job_.goals.push_back({.text = job_text(goal.text)});
+        }
+    }
+    new_lines_.push_back({
+        {.text = texts_.get(Key{"start.help"}) + " ", .style = Style::dim},
+        {.text = "help", .style = Style::command},
+    });
 }
 
 void Simulation::run(std::string_view line) {
-    if (foreground() != nullptr) {
+    if (ending_ || foreground() != nullptr) {
         return;
     }
+    run_line(line);
+    mark_goals();
+    end_when_complete();
+}
+
+void Simulation::run_line(std::string_view line) {
     Line typed = prompt();
     typed.push_back({.text = std::string(line), .style = Style::command});
     new_lines_.push_back(std::move(typed));
@@ -367,11 +388,13 @@ Reading Simulation::read() {
         .now = now(),
         .connection = std::move(connection),
         .trace = read_trace(),
+        .job = job_,
+        .ending = ending_,
     };
 }
 
 void Simulation::advance(std::chrono::milliseconds time) {
-    for (rest_ += time; rest_ >= step_length; rest_ -= step_length) {
+    for (rest_ += time; rest_ >= step_length && !ending_; rest_ -= step_length) {
         step();
     }
 }
@@ -381,7 +404,14 @@ bool Simulation::step() {
     // A connection that opens in this step was not open during it.
     Trace* const trace = connection_ ? trace_of(*connection_->computer) : nullptr;
     const bool finished = finish_tasks();
-    return (trace != nullptr && move_trace(*trace)) || finished;
+    if (finished) {
+        mark_goals();
+    }
+    const bool stops = trace != nullptr && move_trace(*trace);
+    if (finished) {
+        end_when_complete();
+    }
+    return stops || finished;
 }
 
 bool Simulation::finish_tasks() {
@@ -629,7 +659,7 @@ Simulation::Result<Simulation::Lines> Simulation::help(const Call& call, const L
     }
     lines.push_back({
         {.text = texts_.get(Key{"help.example"}) + " ", .style = Style::dim},
-        {.text = std::string(command.example), .style = Style::command},
+        {.text = example_of(command), .style = Style::command},
     });
     return lines;
 }
@@ -845,6 +875,16 @@ Simulation::Result<Simulation::Lines> Simulation::read_file(const Call& call,
 
 std::string Simulation::usage_of(const Command& command) const {
     return texts_.get(command.usage, {{.place = "command", .text = command.name}});
+}
+
+std::string Simulation::example_of(const Command& command) const {
+    constexpr std::string_view place = "{address}";
+    std::string example(command.example);
+    if (const std::size_t start = example.find(place); start != std::string::npos) {
+        const Computer& shown = mission_.others.empty() ? mission_.laptop : mission_.others.front();
+        example.replace(start, place.size(), shown.address);
+    }
+    return example;
 }
 
 std::string Simulation::missing_word(const Command& command) const {

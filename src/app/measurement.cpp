@@ -17,11 +17,11 @@ namespace no_route_home::app {
 
 namespace {
 
-// Two searches, one on the laptop and one on the practice computer.
+// Two searches, one on the laptop and one on the file server.
 constexpr std::string_view laptop_line = "cat notes.txt|grep light";
-constexpr std::string_view practice_line = "cat readme.txt|grep user";
+constexpr std::string_view server_line = "cat readme.txt|grep user";
 constexpr int frames_of_line = static_cast<int>(laptop_line.size()) + 1;
-static_assert(practice_line.size() == laptop_line.size());
+static_assert(server_line.size() == laptop_line.size());
 static_assert(frames_of_action % frames_of_line == 0, "the last frame has to be Enter");
 
 // One character in each frame, and then Enter.
@@ -87,8 +87,8 @@ template <class Frames> std::string summary_of(std::string_view name, const Fram
 // the same time, because the player has to be fast then.
 void run_trace(screen::Screen& screen, int frame) {
     if (frame == 0) {
-        // The noise of this port starts the trace of the practice computer.
-        screen.type("connect 192.0.2.10 21 -u guest");
+        // The noise of this port starts the trace of the file server.
+        screen.type("connect 203.0.113.41 21 -u guest");
         screen.enter();
         // Two seconds, until the connection is open.
         constexpr std::chrono::milliseconds longest_frame{250};
@@ -97,7 +97,7 @@ void run_trace(screen::Screen& screen, int frame) {
             screen.advance(longest_frame);
         }
     }
-    type(screen, frame, practice_line);
+    type(screen, frame, server_line);
 }
 
 } // namespace

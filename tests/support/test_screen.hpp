@@ -5,6 +5,7 @@
 #include "rakit_test.hpp"
 #include "rakit_ui.h"
 #include "screen/screen.hpp"
+#include "sim/mission.hpp"
 #include "test_texts.hpp"
 
 #include <algorithm>
@@ -28,17 +29,22 @@ struct TestScreen {
     std::string error;
     std::unique_ptr<screen::Screen> screen;
 
+    // The shell of a new game has its first line only with `first_line`.
     explicit TestScreen(std::string assets_folder = NO_ROUTE_HOME_ASSETS,
-                        rkui_texture_interface textures = {}) {
+                        rkui_texture_interface textures = {}, bool first_line = false,
+                        sim::Mission mission = mission::first_mission()) {
         auto made = screen::Screen::create({
             .assets_folder = std::move(assets_folder),
             .textures = textures,
-            .mission = mission::first_mission(),
+            .mission = std::move(mission),
             .texts = real_texts(problems),
             .report = report_to(problems),
         });
         if (made) {
             screen = std::move(*made);
+            if (!first_line) {
+                run("clear");
+            }
         } else {
             error = made.error();
         }
@@ -155,5 +161,31 @@ struct TestScreen {
         return {.x = left, .y = top, .width = right - left, .height = bottom - top};
     }
 };
+
+[[nodiscard]] inline bool overlap(const rkui_rect& one, const rkui_rect& two) {
+    return one.x < two.x + two.width && two.x < one.x + one.width && one.y < two.y + two.height &&
+           two.y < one.y + one.height;
+}
+
+// The box of the only element that the selector finds, as the layout gives it. Empty when
+// there is no such one.
+[[nodiscard]] inline rkui_rect box_at(const TestScreen& test, std::string_view selector) {
+    const std::vector<rkui_element> found = test.find_all(selector);
+    CHECK(found.size() == 1);
+    return found.size() == 1 ? test.box_of(found[0]) : rkui_rect{};
+}
+
+// The same, as the picture shows it.
+[[nodiscard]] inline rkui_rect drawn_box_at(const TestScreen& test, std::string_view selector) {
+    const std::vector<rkui_element> found = test.find_all(selector);
+    CHECK(found.size() == 1);
+    return found.size() == 1 ? test.drawn_box_of(found[0]) : rkui_rect{};
+}
+
+// The text of the only element that the selector finds, or "no element".
+[[nodiscard]] inline std::string text_at(const TestScreen& test, std::string_view selector) {
+    const std::vector<rkui_element> found = test.find_all(selector);
+    return found.size() == 1 ? test.text_of(found[0]) : "no element";
+}
 
 } // namespace no_route_home::test

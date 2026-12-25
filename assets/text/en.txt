@@ -1,6 +1,28 @@
 # All words of the game for the player, in English: one "key = text" in each
 # line. A name in braces is a place for a value.
 
+# The first line of a new game. The word "help" comes after it.
+start.help = To see all commands, type
+
+# The end screens.
+end.found = The trace found you
+end.noise = A noisy command started the trace.
+end.too_long = You were connected for too long, so a trace started.
+end.more_noise = Noisy commands that made it faster: {count}
+end.open_goal = Goal not done: {goal}
+end.complete = Job complete
+end.time = Time used: {time}
+end.trace = A trace started, but it did not find you.
+end.no_trace = No trace started.
+end.restart = Press Enter to start again
+
+# The panel of the job. The name of a computer in braces is a place for its address.
+job.title = The job: Marrowby Paper
+job.text = Get the new price list from the file server of Marrowby Paper, {marrowby-files}. Leave no log there with your address, {laptop}. Their web server is {marrowby-web}.
+job.get_prices = Get prices-2005.dat
+job.no_log = Leave no log on {marrowby-files}
+job.disconnect = Disconnect
+
 shell.unknown_command = {command}: this command does not exist
 shell.extra_word = {command}: too many words, remove "{word}"
 shell.missing_word = {command}: a word is missing. Write it like this: {usage}

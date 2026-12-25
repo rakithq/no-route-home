@@ -105,7 +105,7 @@ TEST_CASE("the measured typing changes the line in each frame, and ends with an 
         before = now;
     }
     CHECK(changed >= checked_frames);
-    CHECK(before == "kite@laptop:~$  ");
+    CHECK(before == "wren@laptop:~$  ");
     CHECK(test.problems.empty());
 }
 
@@ -114,7 +114,7 @@ TEST_CASE("the measured output comes in each frame, and fills the panel") {
     REQUIRE(test.screen != nullptr);
     const std::vector<std::string> rows = run(test, "output");
     REQUIRE(rows.size() == 17);
-    CHECK(rows[16] == "kite@laptop:~$  ");
+    CHECK(rows[16] == "wren@laptop:~$  ");
     CHECK(rows[15].contains("Never write a password"));
 }
 
@@ -145,7 +145,7 @@ TEST_CASE("the measured trace changes the route in each frame, while the player 
     CHECK(changed_lines == checked_frames);
     // Each typed line searches in a file, as in the first action.
     const std::vector<std::string> rows = test.rows();
-    CHECK(rows.at(rows.size() - 2).starts_with("user robin"));
+    CHECK(rows.at(rows.size() - 2).starts_with("Each user "));
 }
 
 TEST_CASE("the measured trace does not end before the last frame, also on a slow display") {

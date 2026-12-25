@@ -16,9 +16,11 @@
 #include <format>
 #include <memory>
 #include <new>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace no_route_home::screen {
@@ -35,6 +37,9 @@ constexpr std::size_t panel_parts = sim::max_parts;
 
 // One frame moves the game forward by this time at most.
 constexpr std::chrono::nanoseconds longest_frame = std::chrono::milliseconds{250};
+
+// The end screen does not take the Enter key before this time.
+constexpr std::chrono::nanoseconds shortest_end = std::chrono::seconds{1};
 
 // The word with this number, from 0, in a text with one space between its words.
 std::string_view word_at(std::string_view text, std::size_t number) {
@@ -93,6 +98,14 @@ void bind_to_item(rkui_item* item, std::string_view name, const char* text) {
     rkui_item_bind(item, name.data(), name.size(), &binding);
 }
 
+void bind_to_item(rkui_item* item, std::string_view name, const bool& value) {
+    rkui_binding binding{};
+    binding.struct_size = sizeof(binding);
+    binding.type = RKUI_BINDING_BOOLEAN;
+    binding.data = &value;
+    rkui_item_bind(item, name.data(), name.size(), &binding);
+}
+
 void* allocate(void* /*user_data*/, std::size_t size, std::size_t alignment,
                rkui_memory_tag /*tag*/) {
     return ::operator new(size, std::align_val_t{alignment}, std::nothrow);
@@ -120,17 +133,15 @@ std::expected<std::unique_ptr<Screen>, std::string> Screen::create(ScreenOptions
 
 Screen::Screen(ScreenOptions options)
     : assets_folder_(std::move(options.assets_folder)), textures_(options.textures),
-      texts_(options.texts), report_(std::move(options.report)),
-      laptop_crossing_(options.mission.laptop.crossing), laptop_name_(options.mission.laptop.name),
-      laptop_address_(options.mission.laptop.address),
-      words_({
-          .no_trace = options.texts.get(sim::Key{"trace.none"}),
-          .time_left = options.texts.get(sim::Key{"trace.left"}),
-          .stopped = options.texts.get(sim::Key{"trace.stopped"}),
-          .you = options.texts.get(sim::Key{"route.you"}),
-      }),
-      laptop_place_(place_of(options.mission.laptop.crossing)),
-      simulation_(std::move(options.mission), std::move(options.texts)),
+      mission_(std::move(options.mission)), texts_(std::move(options.texts)),
+      report_(std::move(options.report)), words_({
+                                              .no_trace = texts_.get(sim::Key{"trace.none"}),
+                                              .time_left = texts_.get(sim::Key{"trace.left"}),
+                                              .stopped = texts_.get(sim::Key{"trace.stopped"}),
+                                              .you = texts_.get(sim::Key{"route.you"}),
+                                              .restart = texts_.get(sim::Key{"end.restart"}),
+                                          }),
+      laptop_place_(place_of(mission_.laptop.crossing)), simulation_(mission_, texts_),
       command_line_(panel, {
                                .typed = style_number(sim::Style::command),
                                .caret = caret_style,
@@ -164,11 +175,15 @@ bool Screen::load_document() {
     constexpr std::string_view model_name = "shell";
     const std::string path = assets_folder_ + "ui/shell.html";
     return rkui_model_create(ui(), model_name.data(), model_name.size(), &model_) == RKUI_OK &&
-           bind_words() && show_clock() && show_trace() && bind_flag("connected", connected_) &&
-           bind_flag("trace_started", trace_started_) &&
+           bind_words() && show_clock() && show_trace() && show_job() && show_end() &&
+           bind_flag("connected", connected_) && bind_flag("ended", ended_) &&
+           bind_flag("can_restart", can_restart_) && bind_flag("trace_started", trace_started_) &&
            bind_flag("trace_stopped", trace_stopped_) &&
            bind_list("rows", {.user_data = this, .count = count_rows, .bind_item = bind_row}) &&
            bind_list("legs", {.user_data = this, .count = count_legs, .bind_item = bind_leg}) &&
+           bind_list("goals", {.user_data = this, .count = count_goals, .bind_item = bind_goal}) &&
+           bind_list("end_rows",
+                     {.user_data = this, .count = count_end_rows, .bind_item = bind_end_row}) &&
            rkui_document_load(ui(), path.data(), path.size(), &document_) == RKUI_OK;
 }
 
@@ -197,10 +212,11 @@ bool Screen::bind_list(std::string_view name, const rkui_list& list) const {
 }
 
 bool Screen::bind_words() const {
-    return bind_text("name", laptop_name_) && bind_text("address", laptop_address_) &&
+    return bind_text("name", mission_.laptop.name) &&
+           bind_text("address", mission_.laptop.address) &&
            bind_text("no_trace", words_.no_trace) && bind_text("time_left", words_.time_left) &&
            bind_text("stopped", words_.stopped) && bind_text("you", words_.you) &&
-           bind_text("you_place", laptop_place_);
+           bind_text("you_place", laptop_place_) && bind_text("restart", words_.restart);
 }
 
 bool Screen::show_text(std::string_view name, std::string& place, std::string text) const {
@@ -216,14 +232,60 @@ bool Screen::show_trace() {
     constexpr double all = 100.0;
     connected_ = connection_.has_value();
     const sim::OpenConnection target = connection_.value_or(sim::OpenConnection{});
-    route_ =
-        connected_ ? make_route(laptop_crossing_, target.crossing, trace_.way) : std::vector<Leg>{};
+    route_ = connected_ ? make_route(mission_.laptop.crossing, target.crossing, trace_.way)
+                        : std::vector<Leg>{};
     return show_text("trace_clock", trace_clock_, std::format("{:%M:%S}", time_left)) &&
            show_text("trace_done", trace_done_,
                      std::format("width: {:.2f}%", all * trace_.way / sim::full_way)) &&
            show_text("target_name", target_name_, target.name) &&
            show_text("target_address", target_address_, target.address) &&
            show_text("target_place", target_place_, place_of(target.crossing));
+}
+
+bool Screen::show_job() const {
+    return bind_text("job_title", job_.title) && bind_text("job_text", job_.text);
+}
+
+bool Screen::show_end() {
+    static const std::string nothing;
+    ended_ = end_.has_value();
+    can_restart_ = ended_ && end_age_ >= shortest_end;
+    return bind_text("end_title", ended_ ? end_->title : nothing);
+}
+
+Screen::End Screen::end_of(const sim::Complete& complete) const {
+    // The minutes can be more than 59.
+    const auto minutes = std::chrono::floor<std::chrono::minutes>(complete.time_used);
+    const std::string time =
+        std::format("{:02}:{:02}", minutes.count(), (complete.time_used - minutes).count());
+    return {
+        .title = texts_.get(sim::Key{"end.complete"}),
+        .rows =
+            {
+                texts_.get(sim::Key{"end.time"}, {{.place = "time", .text = time}}),
+                complete.trace_started ? texts_.get(sim::Key{"end.trace"})
+                                       : texts_.get(sim::Key{"end.no_trace"}),
+            },
+    };
+}
+
+Screen::End Screen::end_of(const sim::Found& found) const {
+    End end{
+        .title = texts_.get(sim::Key{"end.found"}),
+        .rows =
+            {
+                found.cause == sim::TraceCause::noise ? texts_.get(sim::Key{"end.noise"})
+                                                      : texts_.get(sim::Key{"end.too_long"}),
+                texts_.get(sim::Key{"end.more_noise"},
+                           {{.place = "count", .text = std::to_string(found.more_noise)}}),
+            },
+    };
+    // A mission without a job has no goal.
+    if (!found.open_goal.empty()) {
+        end.rows.push_back(
+            texts_.get(sim::Key{"end.open_goal"}, {{.place = "goal", .text = found.open_goal}}));
+    }
+    return end;
 }
 
 bool Screen::show_clock() {
@@ -249,36 +311,57 @@ bool Screen::show_clock() {
 }
 
 void Screen::type(std::string_view text) {
-    command_line_.type(text);
+    if (!end_) {
+        command_line_.type(text);
+    }
 }
 
 void Screen::erase() {
-    command_line_.erase();
+    if (!end_) {
+        command_line_.erase();
+    }
 }
 
 void Screen::erase_next() {
-    command_line_.erase_next();
+    if (!end_) {
+        command_line_.erase_next();
+    }
 }
 
 void Screen::move(command_line::Move move) {
-    command_line_.move(move);
+    if (!end_) {
+        command_line_.move(move);
+    }
 }
 
 void Screen::older() {
-    command_line_.older();
+    if (!end_) {
+        command_line_.older();
+    }
 }
 
 void Screen::newer() {
-    command_line_.newer();
+    if (!end_) {
+        command_line_.newer();
+    }
 }
 
 void Screen::complete() {
+    if (end_) {
+        return;
+    }
     const sim::Completion completion =
         simulation_.complete(command_line_.typed(), command_line_.caret());
     command_line_.complete(completion.start, completion.text, completion.names);
 }
 
 void Screen::enter() {
+    if (end_) {
+        if (end_age_ >= shortest_end) {
+            restart();
+        }
+        return;
+    }
     if (busy_) {
         command_line_.show_newest();
         return;
@@ -301,8 +384,22 @@ void Screen::stop() {
     read_simulation();
 }
 
+void Screen::restart() {
+    simulation_ = sim::Simulation(mission_, texts_);
+    command_line_.start_again();
+    end_.reset();
+    end_age_ = {};
+    rest_ = {};
+    read_simulation();
+}
+
 void Screen::advance(std::chrono::nanoseconds elapsed) {
-    rest_ += std::min(elapsed, longest_frame);
+    const std::chrono::nanoseconds frame = std::min(elapsed, longest_frame);
+    if (end_) {
+        end_age_ += frame;
+        return;
+    }
+    rest_ += frame;
     const auto full = std::chrono::floor<std::chrono::milliseconds>(rest_);
     rest_ -= full;
     simulation_.advance(full);
@@ -311,7 +408,7 @@ void Screen::advance(std::chrono::nanoseconds elapsed) {
 
 std::expected<void, std::string> Screen::update(Size size, float delta_time) {
     fill_rows();
-    if (!show_clock() || !show_trace()) {
+    if (!show_clock() || !show_trace() || !show_job() || !show_end()) {
         return std::unexpected(texts_.get(sim::Key{"error.screen"}));
     }
     rkui_viewport viewport{};
@@ -347,6 +444,10 @@ void Screen::read_simulation() {
     now_ = reading.now;
     connection_ = reading.connection;
     trace_ = reading.trace;
+    job_ = reading.job;
+    if (reading.ending) {
+        end_ = std::visit([this](const auto& ending) { return end_of(ending); }, *reading.ending);
+    }
 }
 
 void Screen::fill_rows() {
@@ -406,6 +507,28 @@ void Screen::bind_leg(void* user_data, std::uint32_t index, rkui_item* item) {
     const Leg& leg = static_cast<const Screen*>(user_data)->route_[index];
     bind_to_item(item, "place", leg.place.c_str());
     bind_to_item(item, "red", leg.red.c_str());
+}
+
+std::uint32_t Screen::count_goals(void* user_data) {
+    return static_cast<std::uint32_t>(static_cast<const Screen*>(user_data)->job_.goals.size());
+}
+
+void Screen::bind_goal(void* user_data, std::uint32_t index, rkui_item* item) {
+    const sim::GoalReading& goal = static_cast<const Screen*>(user_data)->job_.goals[index];
+    bind_to_item(item, "text", goal.text.c_str());
+    bind_to_item(item, "done", goal.done);
+}
+
+std::uint32_t Screen::count_end_rows(void* user_data) {
+    const std::optional<End>& end = static_cast<const Screen*>(user_data)->end_;
+    return end ? static_cast<std::uint32_t>(end->rows.size()) : 0;
+}
+
+void Screen::bind_end_row(void* user_data, std::uint32_t index, rkui_item* item) {
+    // Only an open end screen has rows.
+    if (const std::optional<End>& end = static_cast<const Screen*>(user_data)->end_) {
+        bind_to_item(item, "text", end->rows[index].c_str());
+    }
 }
 
 } // namespace no_route_home::screen

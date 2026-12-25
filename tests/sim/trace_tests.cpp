@@ -104,10 +104,8 @@ TEST_CASE("all tasks stop when the trace finds the player") {
                                      "d[get stopped]/w[192.0.2.20 found you]/");
     CHECK(reading.progress.empty());
     CHECK(show(reading.prompt) == "p[ann@box:~$ ]");
-    CHECK(answer(game, "tasks") == "d[nothing runs]/");
     game.advance(1min);
     CHECK(new_lines(game).empty());
-    CHECK(answer(game, "ls loot").empty());
 }
 
 TEST_CASE("a copy that ends in the same step as the trace counts") {
@@ -117,14 +115,12 @@ TEST_CASE("a copy that ends in the same step as the trace counts") {
     static_cast<void>(game.read());
     CHECK(slow_answer(game, "get photo.dat", 2500ms) ==
           "n[got photo.dat]/w[192.0.2.20 found you]/");
-    CHECK(answer(game, "ls loot") == "n[photo.dat]/");
 
     // One step later, it is too late.
     game = start_on_depot();
     game.advance(45s + 57510ms);
     static_cast<void>(game.read());
     CHECK(slow_answer(game, "get photo.dat", 2500ms) == "d[get stopped]/w[192.0.2.20 found you]/");
-    CHECK(answer(game, "ls loot").empty());
 }
 
 TEST_CASE("the trace stops with the connection, and the next connection continues it") {
@@ -385,16 +381,6 @@ TEST_CASE("the reading keeps the trace of the last connection, and each computer
     CHECK(trace_of(game) == "stopped 7000 0");
     static_cast<void>(slow_answer(game, "connect 192.0.2.20 80", 2s));
     CHECK(trace_of(game) == "running 20000 5000");
-}
-
-TEST_CASE("a trace that found the player finds them again at once at the next connection") {
-    Simulation game = start_on_depot();
-    game.advance(105s);
-    CHECK(trace_of(game) == "found 0 10000");
-    CHECK(slow_answer(game, "connect 192.0.2.20 80", 2s) == "n[guest is on 192.0.2.20]/");
-    game.advance(10ms);
-    CHECK(new_lines(game) == "w[192.0.2.20 found you]/");
-    CHECK(show(game.read().prompt) == "p[ann@box:~$ ]");
 }
 
 TEST_CASE("steps of 1, 16 and 250 ms give the same trace") {

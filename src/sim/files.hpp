@@ -11,6 +11,9 @@
 
 namespace no_route_home::sim {
 
+// Each copy goes to this folder in the home folder of the player.
+constexpr std::string_view loot_folder = "loot";
+
 // What a path leads to.
 struct Place {
     // The folder itself, or the folder that has the file.

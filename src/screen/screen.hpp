@@ -69,7 +69,9 @@ class Screen {
     // possible names.
     void complete();
     // The player pressed Enter. While a slow command runs, this only shows the newest row,
-    // and the typed text stays.
+    // and the typed text stays. On an end screen, it starts the mission again, but only one
+    // second after the end screen opens. Then a player who still types does not close it.
+    // The other keys for the line do nothing there.
     void enter();
     // The player pressed Ctrl+C: stops the slow command.
     void stop();
@@ -106,6 +108,12 @@ class Screen {
         std::string time_left;
         std::string stopped;
         std::string you;
+        std::string restart;
+    };
+    // The end screen.
+    struct End {
+        std::string title;
+        std::vector<std::string> rows;
     };
 
     explicit Screen(ScreenOptions options);
@@ -125,6 +133,12 @@ class Screen {
     [[nodiscard]] bool show_clock();
     // Changes the panel of the trace, and the route on the city.
     [[nodiscard]] bool show_trace();
+    [[nodiscard]] bool show_job() const;
+    [[nodiscard]] bool show_end();
+    // The words for the end of the mission.
+    [[nodiscard]] End end_of(const sim::Complete& complete) const;
+    [[nodiscard]] End end_of(const sim::Found& found) const;
+    void restart();
     void read_simulation();
     void fill_rows();
     [[nodiscard]] std::unexpected<std::string> missing_file_error() const;
@@ -138,15 +152,18 @@ class Screen {
     static void bind_row(void* user_data, std::uint32_t index, rkui_item* item);
     static std::uint32_t count_legs(void* user_data);
     static void bind_leg(void* user_data, std::uint32_t index, rkui_item* item);
+    static std::uint32_t count_goals(void* user_data);
+    static void bind_goal(void* user_data, std::uint32_t index, rkui_item* item);
+    static std::uint32_t count_end_rows(void* user_data);
+    static void bind_end_row(void* user_data, std::uint32_t index, rkui_item* item);
 
     std::string assets_folder_;
     rkui_texture_interface textures_;
+    // A restart needs the mission again.
+    sim::Mission mission_;
     sim::Texts texts_;
     std::function<void(std::string_view)> report_;
-    sim::Crossing laptop_crossing_;
     // The UI reads these from here.
-    std::string laptop_name_;
-    std::string laptop_address_;
     std::string clock_;
     Words words_;
     bool connected_ = false;
@@ -159,6 +176,10 @@ class Screen {
     bool trace_stopped_ = false;
     std::string trace_clock_;
     std::string trace_done_;
+    sim::JobReading job_;
+    std::optional<End> end_;
+    bool ended_ = false;
+    bool can_restart_ = false;
     sim::Simulation simulation_;
     command_line::CommandLine command_line_;
     std::chrono::local_seconds now_;
@@ -168,6 +189,8 @@ class Screen {
     std::optional<std::chrono::local_time<std::chrono::minutes>> shown_minute_;
     // A slow command runs.
     bool busy_ = false;
+    // The time since the end screen opened.
+    std::chrono::nanoseconds end_age_{0};
     // The time that is not a full millisecond yet.
     std::chrono::nanoseconds rest_{0};
     std::vector<Row> rows_;

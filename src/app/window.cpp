@@ -51,7 +51,10 @@ void press_key(const SDL_KeyboardEvent& key, SDL_Window* window, screen::Screen&
     switch (key.key) {
     case SDLK_RETURN:
     case SDLK_KP_ENTER:
-        screen.enter();
+        // A key that stays down does not enter the next line, and does not close the end screen.
+        if (!key.repeat) {
+            screen.enter();
+        }
         break;
     case SDLK_BACKSPACE:
         screen.erase();

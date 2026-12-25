@@ -3,13 +3,12 @@
 **A hacking game for Windows and Linux. Type commands in a shell, write your own
 scripts, and get out before the trace finds you.**
 
-![A shell panel in front of the map of a city at night: the player scans a computer, connects to it and copies a file, while a trace starts and a red line on the city comes nearer](docs/images/shell.png)
+![A shell panel in front of the map of a city at night: the player copies a file from a server, a red line on the city comes nearer, and a panel shows the goals of the job](docs/images/shell.png)
 
-> **Status: the start.** There is no mission to play yet. The program opens a window
-> with a shell, where you can go through the files of your laptop, read them, search
-> in them and delete them. You can also scan a practice computer, connect to it and copy
-> files, also in the background, while a trace looks for you. The
-> [spec of the first milestone](docs/specs/m1-first-trace.md) tells what comes next.
+> **Status: the first mission.** You can play one short mission from its start to its end:
+> get a file from a server, delete the log that shows you, and disconnect before the trace
+> finds you. There are two ways in. There is no sound and no saved game yet. The
+> [spec of the first milestone](docs/specs/m1-first-trace.md) tells what belongs to it.
 
 The game is not a tool for real attacks. All computers in it are fake, and it
 has no network code at all. A test checks this
@@ -21,9 +20,8 @@ This repository has the code. The game will be for sale, and its story, pictures
 sounds and music are not open and not in this repository. You can build and test
 the code without them.
 
-The repository has a small set of invented test content in their place: a laptop with
-some files, a practice computer, and a picture of a city. The content of the sold game
-is not in it.
+The repository has a small set of invented test content in their place: one mission with a
+laptop and two servers, and a picture of a city. The content of the sold game is not in it.
 
 ## Build and test
 
@@ -65,51 +63,39 @@ the game.
 
 ![The player completes a file name with Tab, changes an old command, and reads older output during a scan](docs/images/command-line.gif)
 
-The practice computer has the address `192.0.2.10`:
+## The first mission
+
+The panel on the bottom right shows the job and its three goals. A goal gets its mark when
+it and all goals before it are done. The job names two servers. Look at both of them before
+you copy the file:
 
 ```text
-scan 192.0.2.10
-connect 192.0.2.10 80
-get tide-table.dat
+scan 203.0.113.41
+scan 203.0.113.40
+connect 203.0.113.40 80
+ls
+cat readme.txt
 disconnect
-ls loot
 ```
 
-These commands need game time, which runs as fast as real time. With `&` at the end of the
-line, a scan or a copy runs in the background, and you can type the next command at once:
+![A noisy way in starts a trace. The player copies the file in the background, deletes the log and disconnects, each goal gets its mark, and the end screen opens](docs/images/mission.gif)
 
-```text
-scan 192.0.2.10 &
-scan 192.0.2.10 | grep weak &
-first 2
-tasks
-wait
-```
-
-![A scan and a copy run in the background, first gives the copy more speed, and wait moves the time to the end of each task](docs/images/tasks.gif)
-
-All tasks share the speed of the laptop. `first 2` gives task 2 three parts of it, and each
-other task one part. `wait` moves the time forward until a task finishes, and `wait 30` by
-30 seconds at most. `disconnect` stops each copy that runs.
+**Tasks.** `scan`, `connect` and `get` need game time, which runs as fast as real time. With
+`&` at the end of the line, a scan or a copy runs in the background, and you can type the
+next command at once. All tasks share the speed of the laptop: `first 2` gives task 2 three
+parts of it, and each other task one part. `wait` moves the time forward until a task
+finishes, and `wait 30` by 30 seconds at most. `disconnect` stops each copy that runs.
 [An ADR](docs/adr/0002-fixed-steps-and-whole-numbers.md) tells how the game counts the
 time.
 
-A computer can start a trace, which looks for you while you are connected:
+**The trace.** Each server looks for you while you are connected. The trace starts after a
+delay, or at the first noise: a weak port, a `scan` and a wrong login make noise. More noise
+makes it faster. The line on the city becomes red from the target to you. When all of it is
+red, the trace found you, and the mission is lost. After `disconnect`, the trace stands still
+until you connect to the same server again. In the last 15 seconds, `wait` does nothing.
 
-```text
-connect 192.0.2.10 21 -u guest
-scan 192.0.2.10 &
-wait
-disconnect
-```
-
-![A noisy way in starts a trace: the line on the city becomes red from the target, a scan makes the clock faster, and disconnect stops it](docs/images/trace.gif)
-
-The trace of the practice computer starts after 45 seconds, or at the first noise, and
-needs 60 seconds. A weak port, a `scan` and a wrong login make noise. More noise makes
-it faster. The line on the city becomes red from the target to you. When all of it
-is red, the trace found you, and the computer closes the connection. After `disconnect`,
-the trace stands still until you connect again. In the last 15 seconds, `wait` does nothing.
+**The end.** The end screen shows the time that you used, or why the trace found you. Enter
+starts the mission again, and the Up key still has your old commands.
 
 | Option | What it does |
 | --- | --- |

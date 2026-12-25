@@ -109,6 +109,12 @@ void CommandLine::clear() noexcept {
     show_newest();
 }
 
+void CommandLine::start_again() {
+    clear();
+    replace_typed({});
+    shown_command_ = commands_.size();
+}
+
 void CommandLine::show_newest() noexcept {
     names_are_next_ = false;
     top_.reset();

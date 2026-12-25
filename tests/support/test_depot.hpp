@@ -4,6 +4,7 @@
 #include "sim/mission.hpp"
 #include "sim/output.hpp"
 #include "sim/simulation.hpp"
+#include "sim/texts.hpp"
 #include "test_game.hpp"
 
 #include <chrono>
@@ -89,6 +90,26 @@ namespace no_route_home::test {
 
 [[nodiscard]] inline Simulation start_with_depot() {
     return start(mission_with_depot());
+}
+
+// The job is to get photo.dat from the depot, with no log and no connection at the end.
+[[nodiscard]] inline Mission mission_with_job() {
+    Mission mission = mission_with_depot();
+    mission.job = sim::Job{
+        .title = sim::Key{"test.title"},
+        .text = sim::Key{"test.text"},
+        .goals =
+            {
+                {.text = sim::Key{"test.photo"}, .condition = sim::FileInLoot{"photo.dat"}},
+                {.text = sim::Key{"test.no_log"}, .condition = sim::NoLogLeft{"192.0.2.20"}},
+                {.text = sim::Key{"test.disconnect"}, .condition = sim::NoConnection{}},
+            },
+    };
+    return mission;
+}
+
+[[nodiscard]] inline Simulation start_with_job() {
+    return start(mission_with_job());
 }
 
 // The output of a slow command after this time, without the line itself.
