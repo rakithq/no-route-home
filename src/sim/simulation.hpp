@@ -16,6 +16,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 namespace no_route_home::sim {
@@ -50,6 +51,43 @@ struct TraceReading {
 
 constexpr std::uint32_t full_way = 10'000;
 
+struct GoalReading {
+    std::string text;
+    // This goal and all goals before it are done.
+    bool done = false;
+};
+
+struct JobReading {
+    std::string title;
+    std::string text;
+    std::vector<GoalReading> goals;
+};
+
+// The player did all goals.
+struct Complete {
+    // The time since the start of the mission.
+    std::chrono::seconds time_used;
+    // One or more traces started.
+    bool trace_started;
+};
+
+enum class TraceCause : std::uint8_t {
+    // The start delay was over.
+    time,
+    noise,
+};
+
+// The trace found the player.
+struct Found {
+    TraceCause cause;
+    // The number of noisy commands that made it faster.
+    std::int64_t more_noise;
+    // The text of the first goal that was not done. Empty without a job.
+    std::string open_goal;
+};
+
+using Ending = std::variant<Complete, Found>;
+
 // What the player can see now.
 struct Reading {
     // The player cleared the screen: all output lines before `new_lines` go away.
@@ -67,6 +105,11 @@ struct Reading {
     // The trace of the connected computer. With no open connection, the one of the computer
     // with the last connection.
     TraceReading trace;
+    // All is empty when the mission has no job.
+    JobReading job;
+    // Empty until the mission ends. Then nothing changes any more: no command runs, and the
+    // time stands still.
+    std::optional<Ending> ending;
 };
 
 // What Tab can put in a line.
@@ -99,7 +142,7 @@ class Simulation {
     // Stops the slow command, and the prompt is back.
     void stop();
 
-    // Moves the game clock forward. The time is not less than 0.
+    // Moves the game clock forward, until the mission ends. The time is not less than 0.
     void advance(std::chrono::milliseconds time);
 
     [[nodiscard]] Reading read();
@@ -168,7 +211,8 @@ class Simulation {
     struct Trace {
         const Computer* computer = nullptr;
         std::chrono::milliseconds delay_left{0};
-        bool started = false;
+        // Empty until it starts.
+        std::optional<TraceCause> cause = std::nullopt;
         // The parts of its way that it does in each millisecond: 2 at the start, and 1 more
         // for each noisy command. Thus each one adds half of the first speed.
         std::int64_t speed = 0;
@@ -232,6 +276,8 @@ class Simulation {
     // Writes the log of a new connection.
     void write_log(Computer& computer, const User& user) const;
 
+    // Runs the line, while the mission goes on.
+    void run_line(std::string_view line);
     // Sends the output of the first command through the other ones, and shows it.
     void finish_line(std::span<const Call> calls, Result<Lines> output);
     // Does all that happens in one step of the clock. The result is true when a `wait`
@@ -247,9 +293,16 @@ class Simulation {
     // Moves the trace of the open connection by one step. The result is true when a
     // `wait` stops here.
     bool move_trace(Trace& trace);
-    void start_trace(Trace& trace);
-    // The end of a trace: all tasks stop, and the connection closes.
-    void find_player(const Computer& computer);
+    void start_trace(Trace& trace, TraceCause cause);
+    // The end of a trace: all tasks stop, the connection closes, and the mission is lost.
+    void find_player(const Trace& trace);
+    // The text of a job, with the addresses of the computers.
+    [[nodiscard]] std::string job_text(Key key) const;
+    [[nodiscard]] bool is_true(const Goal& goal) const;
+    // Marks the goals that are done now.
+    void mark_goals();
+    // Ends the mission when the player did all goals.
+    void end_when_complete();
     // Null when the computer has no trace.
     [[nodiscard]] Trace* trace_of(const Computer& computer);
     [[nodiscard]] TraceReading read_trace() const;
@@ -276,6 +329,8 @@ class Simulation {
     [[nodiscard]] Result<Place> find_file(const Call& call, std::string_view path) const;
     [[nodiscard]] Result<Lines> read_file(const Call& call, std::string_view path) const;
     [[nodiscard]] std::string usage_of(const Command& command) const;
+    // The example for the help, with an address of this mission.
+    [[nodiscard]] std::string example_of(const Command& command) const;
     [[nodiscard]] std::string missing_word(const Command& command) const;
     [[nodiscard]] std::string extra_word(const Command& command, std::string_view word) const;
     [[nodiscard]] std::string file_message(Key key, const Call& call, std::string_view path) const;
@@ -307,6 +362,8 @@ class Simulation {
     std::vector<Trace> traces_;
     // The computer of the last connection, also when it is closed.
     const Computer* last_computer_ = nullptr;
+    JobReading job_;
+    std::optional<Ending> ending_;
     // The time since the start of the game, in full steps.
     std::chrono::milliseconds time_{0};
     // The time that is not a full step yet.

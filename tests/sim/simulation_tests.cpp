@@ -333,7 +333,7 @@ TEST_CASE("help with a command shows how to use it, with an example") {
 TEST_CASE("help with a noisy command also tells when it is noisy") {
     Simulation game = start();
     CHECK(answer(game, "help scan") == "c[scan.usage]/n[scan.help]/n[scan.more]/w[scan.noise]/"
-                                       "d[Such as ]c[scan 192.0.2.10]/");
+                                       "d[Such as ]c[scan 192.0.2.1]/");
     CHECK(answer(game, "help connect | grep noise") == "w[connect.noise]/");
 }
 

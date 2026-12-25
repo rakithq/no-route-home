@@ -29,4 +29,7 @@ The words of the game. Code, tests and documents use each word only with this me
 | **route** | The line on the city from the player to the connected computer. It becomes red from the target to the player, as far as the trace is. |
 | **start delay** | The time between the first connection to a computer and the start of its trace, when the player makes no noise. |
 | **mission** | The value that describes one job: the computers, the start numbers, the texts and the goals. |
-| **goal** | One thing that must be true to complete a mission. The goals of a mission have an order. |
+| **job** | What the player reads about a mission: its title, its text and its goals. |
+| **goal** | One thing that must be true to complete a mission. The goals of a mission have an order. A goal is done when it and all goals before it are true. |
+| **end screen** | The panel in front of the shell when the mission is complete or lost. |
+| **restart** | A new start of the same mission with the same values. The old commands stay. |

@@ -68,6 +68,9 @@ class CommandLine {
     // Removes all output lines. The old commands stay.
     void clear() noexcept;
 
+    // Removes all output lines and the typed text, for a new game. The old commands stay.
+    void start_again();
+
     // Adds text at the caret.
     void type(std::string_view text);
 

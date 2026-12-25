@@ -286,8 +286,9 @@ Simulation::Result<Simulation::SlowWork> Simulation::get(const Call& call) {
 }
 
 Simulation::Result<Simulation::Lines> Simulation::save_loot(const File& file) {
-    std::vector<File>& loot =
-        make_folder(mission_.laptop.root, mission_.laptop.users.front().home + "/loot").files;
+    const std::string folder =
+        std::format("{}/{}", mission_.laptop.users.front().home, loot_folder);
+    std::vector<File>& loot = make_folder(mission_.laptop.root, folder).files;
     std::erase_if(loot, [&file](const File& old) { return old.name == file.name; });
     loot.push_back(file);
     return Lines{line_of(texts_.get(Key{"get.done"}, {{.place = "file", .text = file.name}}))};

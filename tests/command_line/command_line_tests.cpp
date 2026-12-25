@@ -400,6 +400,26 @@ TEST_CASE("clear removes the output, and the prompt and the typed text stay") {
     CHECK(view(line) == "3[two]/1[$ ]2[l]4[ ]/");
 }
 
+TEST_CASE("start_again removes the output and the typed text, and the old commands stay") {
+    CommandLine line = with_prompt();
+    enter_all(line, {"ls", "cat a"});
+    for (int count = 0; count < 9; ++count) {
+        print(line, "output");
+    }
+    line.older();
+    line.older();
+    line.type("x");
+    line.scroll(2);
+    line.start_again();
+    CHECK(view(line) == "1[$ ]4[ ]/");
+    line.newer();
+    CHECK(typed_in(line) == "|");
+    line.older();
+    CHECK(typed_in(line) == "cat a|");
+    line.newer();
+    CHECK(typed_in(line) == "|");
+}
+
 TEST_CASE("scroll shows older rows, and stops at the oldest and at the newest one") {
     CommandLine line = with_prompt({.columns = 20, .rows = 3});
     for (const char* text : {"a", "b", "c", "d"}) {

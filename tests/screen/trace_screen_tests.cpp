@@ -12,7 +12,11 @@
 #include <vector>
 
 using namespace std::chrono_literals;
+using no_route_home::test::box_at;
+using no_route_home::test::drawn_box_at;
+using no_route_home::test::overlap;
 using no_route_home::test::TestScreen;
+using no_route_home::test::text_at;
 namespace screen = no_route_home::screen;
 
 namespace {
@@ -30,26 +34,6 @@ bool is_near(Point one, Point two) {
     return std::hypot(one.x - two.x, one.y - two.y) < 1.5F;
 }
 
-bool overlap(const rkui_rect& one, const rkui_rect& two) {
-    return one.x < two.x + two.width && two.x < one.x + one.width && one.y < two.y + two.height &&
-           two.y < one.y + one.height;
-}
-
-// The box of the only element that the selector finds, as the layout gives it. Empty when
-// there is no such one.
-rkui_rect box_at(const TestScreen& test, std::string_view selector) {
-    const std::vector<rkui_element> found = test.find_all(selector);
-    CHECK(found.size() == 1);
-    return found.size() == 1 ? test.box_of(found[0]) : rkui_rect{};
-}
-
-// The same, as the picture shows it.
-rkui_rect drawn_box_at(const TestScreen& test, std::string_view selector) {
-    const std::vector<rkui_element> found = test.find_all(selector);
-    CHECK(found.size() == 1);
-    return found.size() == 1 ? test.drawn_box_of(found[0]) : rkui_rect{};
-}
-
 // The color of the only element that the selector finds. A ring shows it as its border.
 std::string color_at(const TestScreen& test, std::string_view selector) {
     const std::vector<rkui_element> found = test.find_all(selector);
@@ -57,12 +41,6 @@ std::string color_at(const TestScreen& test, std::string_view selector) {
         return "no element";
     }
     return test.style_of(found[0], selector.ends_with(".ring") ? "border-left-color" : "color");
-}
-
-// The text of the only element that the selector finds, or "no element".
-std::string text_at(const TestScreen& test, std::string_view selector) {
-    const std::vector<rkui_element> found = test.find_all(selector);
-    return found.size() == 1 ? test.text_of(found[0]) : "no element";
 }
 
 struct Route {
@@ -98,10 +76,9 @@ Route route_of(const TestScreen& test) {
     return route;
 }
 
-// Port 21 of the practice computer is weak, so its trace starts at once. It needs 60
-// seconds.
+// Port 21 of the file server is weak, so its trace starts at once. It needs 60 seconds.
 void connect_with_noise(const TestScreen& test) {
-    test.run("connect 192.0.2.10 21 -u guest");
+    test.run("connect 203.0.113.41 21 -u guest");
     test.pass(2s);
 }
 
@@ -114,7 +91,7 @@ TEST_CASE("the panel says that there is no trace, also during the start delay") 
     CHECK(text_at(test, "#no-trace") == "No trace");
     CHECK(test.find_all("#trace-clock").empty());
     CHECK(test.find_all("#trace-bar").empty());
-    test.run("connect 192.0.2.10 80");
+    test.run("connect 203.0.113.41 2210 -u trainee -p watermark");
     test.pass(2s + 44s);
     REQUIRE(test.update());
     CHECK(text_at(test, "#no-trace") == "No trace");
@@ -158,8 +135,8 @@ TEST_CASE("the clock shows 0 only when the trace found the player") {
     CHECK(test.find_all("#trace-stopped").empty());
     CHECK(std::abs(bar_of(test) - 1.0F) < 0.001F);
     CHECK(test.rows()[test.rows().size() - 2] ==
-          "! The trace found you, and 192.0.2.10 closed the connection");
-    CHECK(test.last_row() == "kite@laptop:~$  ");
+          "! The trace found you, and 203.0.113.41 closed the connection");
+    CHECK(test.last_row() == "wren@laptop:~$  ");
     CHECK(test.problems.empty());
 }
 
@@ -168,7 +145,7 @@ TEST_CASE("noise takes time from the clock at once, and does not move the bar") 
     REQUIRE(test.screen != nullptr);
     connect_with_noise(test);
     test.pass(15s);
-    test.run("scan 192.0.2.10 &");
+    test.run("scan 203.0.113.41 &");
     REQUIRE(test.update());
     CHECK(text_at(test, "#trace-clock") == "00:30");
     CHECK(std::abs(bar_of(test) - 0.25F) < 0.002F);
@@ -206,7 +183,7 @@ TEST_CASE("the clock has a dim color while the trace is stopped") {
 TEST_CASE("the end at the target becomes red when the trace starts") {
     const TestScreen test;
     REQUIRE(test.screen != nullptr);
-    test.run("connect 192.0.2.10 80");
+    test.run("connect 203.0.113.41 2210 -u trainee -p watermark");
     test.pass(2s);
     REQUIRE(test.update());
     CHECK(color_at(test, "#target .ring") == "rgb(150, 238, 228)");
@@ -230,15 +207,15 @@ TEST_CASE("the names on the city are not turned as the streets are") {
 TEST_CASE("the route goes from the player to the connected computer, with their names") {
     const TestScreen test;
     REQUIRE(test.screen != nullptr);
-    test.run("connect 192.0.2.10 80");
+    test.run("connect 203.0.113.41 2210 -u trainee -p watermark");
     REQUIRE(test.update());
     CHECK(!has_route(test));
     test.pass(2s);
     REQUIRE(test.update());
     CHECK(text_at(test, "#you .name") == "You");
     CHECK(text_at(test, "#you .address") == "198.51.100.7");
-    CHECK(text_at(test, "#target .name") == "practice");
-    CHECK(text_at(test, "#target .address") == "192.0.2.10");
+    CHECK(text_at(test, "#target .name") == "marrowby-files");
+    CHECK(text_at(test, "#target .address") == "203.0.113.41");
     test.run("disconnect");
     REQUIRE(test.update());
     CHECK(!has_route(test));
@@ -251,15 +228,15 @@ TEST_CASE("the route is on the streets of the picture") {
     connect_with_noise(test);
     REQUIRE(test.update());
     // Two crossings of streets in the picture of the city.
-    CHECK(is_near(middle_of(drawn_box_at(test, "#you .ring")), {.x = 1062.0F, .y = 656.4F}));
-    CHECK(is_near(middle_of(drawn_box_at(test, "#target .ring")), {.x = 1345.0F, .y = 368.6F}));
-    // Along the streets: 3 rows up, 5 columns to the right, and 3 rows up.
+    CHECK(is_near(middle_of(drawn_box_at(test, "#you .ring")), {.x = 1113.7F, .y = 518.0F}));
+    CHECK(is_near(middle_of(drawn_box_at(test, "#target .ring")), {.x = 1404.9F, .y = 364.9F}));
+    // Along the streets: 2 rows up, 5 columns to the right, and 1 row up.
     const std::vector<rkui_element> legs = test.find_all(".leg");
     REQUIRE(legs.size() == 3);
-    CHECK(is_near(middle_of(test.drawn_box_of(legs[0])), {.x = 1057.9F, .y = 589.0F}));
-    CHECK(is_near(middle_of(test.drawn_box_of(legs[1])), {.x = 1203.5F, .y = 512.5F}));
-    CHECK(is_near(middle_of(test.drawn_box_of(legs[2])), {.x = 1349.1F, .y = 436.0F}));
-    CHECK(std::abs(route_of(test).length - 570.0F) < 20.0F);
+    CHECK(is_near(middle_of(test.drawn_box_of(legs[0])), {.x = 1110.9F, .y = 473.1F}));
+    CHECK(is_near(middle_of(test.drawn_box_of(legs[1])), {.x = 1257.9F, .y = 419.0F}));
+    CHECK(is_near(middle_of(test.drawn_box_of(legs[2])), {.x = 1406.3F, .y = 387.4F}));
+    CHECK(std::abs(route_of(test).length - 435.0F) < 20.0F);
 }
 
 TEST_CASE("the route becomes red from the target to the player, as much as the bar") {
@@ -268,8 +245,9 @@ TEST_CASE("the route becomes red from the target to the player, as much as the b
     connect_with_noise(test);
     for (int count = 0; count < 9; ++count) {
         REQUIRE(test.update());
+        // Both legs at a corner have the width of the line there, so it is not exact.
         const auto [length, red] = route_of(test);
-        CHECK(std::abs((red / length) - bar_of(test)) < 0.002F);
+        CHECK(std::abs((red / length) - bar_of(test)) < 0.007F);
         test.pass(6s);
     }
 }
@@ -287,7 +265,7 @@ TEST_CASE("only the start of the route is not red near the end of the trace") {
     const rkui_rect first = test.box_of(legs[0]);
     const rkui_rect first_red = test.box_of(red[0]);
     CHECK(std::abs(first_red.y - first.y) < 1.0F);
-    CHECK(first.y + first.height > first_red.y + first_red.height + 50.0F);
+    CHECK(first.y + first.height > first_red.y + first_red.height + 30.0F);
     // The other two legs are all red, and the red is as wide as the line.
     for (std::size_t leg = 1; leg < legs.size(); ++leg) {
         const rkui_rect line = test.box_of(legs[leg]);
@@ -301,14 +279,14 @@ TEST_CASE("the red part starts at the end of the target") {
     const TestScreen test;
     REQUIRE(test.screen != nullptr);
     connect_with_noise(test);
-    test.pass(6s);
+    test.pass(3s);
     REQUIRE(test.update());
     const std::vector<rkui_element> legs = test.find_all(".leg");
     const std::vector<rkui_element> red = test.find_all(".red");
     REQUIRE(red.size() == 3);
-    // 57 of 570 units, on the last leg, which goes up to the target.
+    // 22 of 435 units, on the last leg, which goes up to the target.
     CHECK(std::abs(test.box_of(red[2]).y - test.box_of(legs[2]).y) < 1.0F);
-    CHECK(std::abs(test.box_of(red[2]).height - 57.0F) < 4.0F);
+    CHECK(std::abs(test.box_of(red[2]).height - 21.75F) < 4.0F);
     CHECK(test.box_of(red[1]).width < 1.0F);
     CHECK(test.box_of(red[0]).height < 1.0F);
 }

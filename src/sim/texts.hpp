@@ -4,6 +4,7 @@
 #include <functional>
 #include <initializer_list>
 #include <map>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -40,6 +41,7 @@ class Texts {
     // The text with the values in their places. A key with no text gives the
     // name of the key.
     [[nodiscard]] std::string get(Key key, std::initializer_list<Value> values = {}) const;
+    [[nodiscard]] std::string get(Key key, std::span<const Value> values) const;
 
   private:
     Report report_;

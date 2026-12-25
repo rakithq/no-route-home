@@ -84,7 +84,7 @@ progress_moves() {
     ! same window-first window-later
 }
 
-xdotool type 'scan 192.0.2.10'
+xdotool type 'scan 203.0.113.41'
 xdotool key Return
 wait_for_change window-scan window-answer
 # AltGr is Ctrl and Alt on some systems, and it types letters.

@@ -142,8 +142,16 @@ using sim::File, sim::Folder, sim::Kilobytes, sim::Line, sim::Mission, sim::Part
                                        "connect.log = {time} {user} from {address}\n"
                                        "disconnect.done = left {address}\n"
                                        "get.done = got {file}\n"
-                                       "net.no_connection = {command}: where?\n";
-    return {std::move(mission), sim::Texts(texts, [](std::string_view) {})};
+                                       "net.no_connection = {command}: where?\n"
+                                       "test.title = A photo\n"
+                                       "test.text = {box} needs the photo of {depot}\n"
+                                       "test.photo = get the photo\n"
+                                       "test.no_log = leave no log on {depot}\n"
+                                       "test.disconnect = leave\n";
+    Simulation game(std::move(mission), sim::Texts(texts, [](std::string_view) {}));
+    // The first line of a new game has its own test.
+    static_cast<void>(game.read());
+    return game;
 }
 
 // The line as text, with the first letter of the style before each part, for

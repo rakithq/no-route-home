@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <string>
 
 namespace no_route_home::sim {
 
@@ -31,18 +32,18 @@ void Simulation::make_traces() {
 }
 
 bool Simulation::move_trace(Trace& trace) {
-    if (!trace.started) {
+    if (!trace.cause) {
         trace.delay_left -= step_length;
         if (trace.delay_left > std::chrono::milliseconds{0}) {
             return false;
         }
-        start_trace(trace);
+        start_trace(trace, TraceCause::time);
         return true;
     }
     trace.way_left =
         std::max<std::int64_t>(trace.way_left - (trace.speed * step_length.count()), 0);
     if (trace.way_left == 0) {
-        find_player(*trace.computer);
+        find_player(trace);
         return true;
     }
     return is_trace_near();
@@ -53,7 +54,7 @@ bool Simulation::is_trace_near() const {
     return trace.state == TraceState::running && trace.time_left <= last_seconds;
 }
 
-void Simulation::find_player(const Computer& computer) {
+void Simulation::find_player(const Trace& trace) {
     for (const Task& task : tasks_) {
         if (task.number > 0) {
             new_lines_.push_back(task_line(Key{"task.stopped_too"}, task));
@@ -61,23 +62,29 @@ void Simulation::find_player(const Computer& computer) {
     }
     stop();
     tasks_.clear();
-    warn(texts_.get(Key{"trace.found"}, {{.place = "address", .text = computer.address}}));
+    warn(texts_.get(Key{"trace.found"}, {{.place = "address", .text = trace.computer->address}}));
     connection_.reset();
+    const auto open = std::ranges::find(job_.goals, false, &GoalReading::done);
+    ending_ = Found{
+        .cause = trace.cause.value_or(TraceCause::time),
+        .more_noise = trace.speed - first_speed,
+        .open_goal = open == job_.goals.end() ? std::string{} : open->text,
+    };
 }
 
-void Simulation::start_trace(Trace& trace) {
-    trace.started = true;
+void Simulation::start_trace(Trace& trace, TraceCause cause) {
+    trace.cause = cause;
     warn(texts_.get(Key{"trace.started"}));
 }
 
 bool Simulation::make_noise(const Computer& computer) {
     Trace* const trace = trace_of(computer);
-    if (trace != nullptr && trace->started) {
+    if (trace != nullptr && trace->cause) {
         ++trace->speed;
         return true;
     }
     if (trace != nullptr && connection_ && connection_->computer == &computer) {
-        start_trace(*trace);
+        start_trace(*trace, TraceCause::noise);
         return true;
     }
     return false;
@@ -90,7 +97,7 @@ Simulation::Trace* Simulation::trace_of(const Computer& computer) {
 
 TraceReading Simulation::read_trace() const {
     const auto trace = std::ranges::find(traces_, last_computer_, &Trace::computer);
-    if (trace == traces_.end() || !trace->started) {
+    if (trace == traces_.end() || !trace->cause) {
         return {};
     }
     TraceState state = connection_ ? TraceState::running : TraceState::stopped;

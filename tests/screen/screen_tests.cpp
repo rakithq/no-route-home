@@ -33,13 +33,14 @@ float bottom_of(const rkui_rect& box) {
 
 } // namespace
 
-TEST_CASE("the screen starts with the prompt, and with no warning about its assets") {
-    const TestScreen test;
+TEST_CASE("the screen starts with the word help and the prompt, and with no warning") {
+    const TestScreen test(NO_ROUTE_HOME_ASSETS, {}, true);
     REQUIRE(test.screen != nullptr);
     REQUIRE(test.update());
     const std::vector<std::string> rows = test.rows();
-    REQUIRE(rows.size() == 1);
-    CHECK(rows[0] == "kite@laptop:~$  ");
+    REQUIRE(rows.size() == 2);
+    CHECK(rows[0] == "To see all commands, type help");
+    CHECK(rows[1] == "wren@laptop:~$  ");
     CHECK(test.problems.empty());
 }
 
@@ -83,41 +84,41 @@ TEST_CASE(
     "a slow command shows its progress above the typed text, and Enter waits for the prompt") {
     const TestScreen test;
     REQUIRE(test.screen != nullptr);
-    test.run("scan 192.0.2.10");
+    test.run("scan 203.0.113.41");
     test.pass(4s);
     test.run("ls");
     REQUIRE(test.update());
     std::vector<std::string> rows = test.rows();
     REQUIRE(rows.size() == 3);
-    CHECK(rows[0] == "kite@laptop:~$ scan 192.0.2.10");
+    CHECK(rows[0] == "wren@laptop:~$ scan 203.0.113.41");
     CHECK(rows[1] == "[####################....................] 50 %, 4.0 s left");
     CHECK(rows[2] == "ls ");
     test.pass(4s);
     REQUIRE(test.update());
-    // The table has 4 rows.
+    // The table has 3 rows.
     rows = test.rows();
-    REQUIRE(rows.size() == 6);
-    CHECK(rows[5] == "kite@laptop:~$ ls ");
+    REQUIRE(rows.size() == 5);
+    CHECK(rows[4] == "wren@laptop:~$ ls ");
     test.screen->enter();
     REQUIRE(test.update());
-    CHECK(test.rows()[6].contains("loot/"));
+    CHECK(test.rows()[5].contains("loot/"));
 }
 
 TEST_CASE("a task in the background leaves the prompt free, and its output comes above it") {
     const TestScreen test;
     REQUIRE(test.screen != nullptr);
-    test.run("scan 192.0.2.10 | grep ferry &");
+    test.run("scan 203.0.113.41 | grep ferry &");
     test.run("tasks");
     test.screen->type("ca");
     test.pass(8s);
     REQUIRE(test.update());
     const std::vector<std::string> rows = test.rows();
     REQUIRE(rows.size() == 7);
-    CHECK(rows[1] == "[1] started: scan 192.0.2.10 | grep ferry");
-    CHECK(rows[3] == "[1]   0 %, 8.0 s left   scan 192.0.2.10 | grep ferry");
-    CHECK(rows[4] == "[1] finished: scan 192.0.2.10 | grep ferry");
+    CHECK(rows[1] == "[1] started: scan 203.0.113.41 | grep ferry");
+    CHECK(rows[3] == "[1]   0 %, 8.0 s left   scan 203.0.113.41 | grep ferry");
+    CHECK(rows[4] == "[1] finished: scan 203.0.113.41 | grep ferry");
     CHECK(rows[5].starts_with("21 "));
-    CHECK(rows[6] == "kite@laptop:~$ ca ");
+    CHECK(rows[6] == "wren@laptop:~$ ca ");
     CHECK(test.problems.empty());
 }
 
@@ -133,14 +134,14 @@ TEST_CASE("wait moves the clock in the top bar") {
 TEST_CASE("Ctrl+C stops the slow command, and the typed text stays") {
     const TestScreen test;
     REQUIRE(test.screen != nullptr);
-    test.run("scan 192.0.2.10");
+    test.run("scan 203.0.113.41");
     test.screen->type("ls");
     test.screen->stop();
     REQUIRE(test.update());
     const std::vector<std::string> rows = test.rows();
     REQUIRE(rows.size() == 3);
     CHECK(rows[1] == "scan: stopped");
-    CHECK(rows[2] == "kite@laptop:~$ ls ");
+    CHECK(rows[2] == "wren@laptop:~$ ls ");
 }
 
 // For example while the player moves the edge of the window on Windows, or after
@@ -148,7 +149,7 @@ TEST_CASE("Ctrl+C stops the slow command, and the typed text stays") {
 TEST_CASE("a very long frame moves the game forward by 250 ms") {
     const TestScreen test;
     REQUIRE(test.screen != nullptr);
-    test.run("scan 192.0.2.10");
+    test.run("scan 203.0.113.41");
     for (int count = 0; count < 31; ++count) {
         test.screen->advance(1h);
     }
@@ -156,13 +157,13 @@ TEST_CASE("a very long frame moves the game forward by 250 ms") {
     CHECK(test.rows()[1].ends_with(" 96 %, 0.3 s left"));
     test.screen->advance(250ms);
     REQUIRE(test.update());
-    CHECK(test.rows().size() == 6);
+    CHECK(test.rows().size() == 5);
 }
 
 TEST_CASE("the parts of a millisecond in the time of the frames are not lost") {
     const TestScreen test;
     REQUIRE(test.screen != nullptr);
-    test.run("scan 192.0.2.10");
+    test.run("scan 203.0.113.41");
     // 8 seconds with 60 frames in each second.
     for (int count = 0; count < 479; ++count) {
         test.screen->advance(16'666'667ns);
@@ -171,7 +172,7 @@ TEST_CASE("the parts of a millisecond in the time of the frames are not lost") {
     CHECK(test.rows().size() == 3);
     test.screen->advance(16'666'667ns);
     REQUIRE(test.update());
-    CHECK(test.rows().size() == 6);
+    CHECK(test.rows().size() == 5);
 }
 
 TEST_CASE("the city fills the window, also a high one") {
@@ -196,13 +197,13 @@ TEST_CASE("a typed key is in the next frame, and Backspace deletes it") {
     REQUIRE(test.screen != nullptr);
     test.screen->type("l");
     REQUIRE(test.update());
-    CHECK(test.last_row() == "kite@laptop:~$ l ");
+    CHECK(test.last_row() == "wren@laptop:~$ l ");
     test.screen->type("x");
     REQUIRE(test.update());
-    CHECK(test.last_row() == "kite@laptop:~$ lx ");
+    CHECK(test.last_row() == "wren@laptop:~$ lx ");
     test.screen->erase();
     REQUIRE(test.update());
-    CHECK(test.last_row() == "kite@laptop:~$ l ");
+    CHECK(test.last_row() == "wren@laptop:~$ l ");
 }
 
 TEST_CASE("Enter runs the line, and the files of the laptop show in the next frame") {
@@ -212,9 +213,9 @@ TEST_CASE("Enter runs the line, and the files of the laptop show in the next fra
     REQUIRE(test.update());
     const std::vector<std::string> rows = test.rows();
     REQUIRE(rows.size() == 3);
-    CHECK(rows[0] == "kite@laptop:~$ ls");
+    CHECK(rows[0] == "wren@laptop:~$ ls");
     CHECK(rows[1].contains("loot/"));
-    CHECK(rows[2] == "kite@laptop:~$  ");
+    CHECK(rows[2] == "wren@laptop:~$  ");
     CHECK(test.problems.empty());
 }
 
@@ -226,7 +227,7 @@ TEST_CASE("clear leaves only the prompt on the screen") {
     REQUIRE(test.update());
     const std::vector<std::string> rows = test.rows();
     REQUIRE(rows.size() == 1);
-    CHECK(rows[0] == "kite@laptop:~$  ");
+    CHECK(rows[0] == "wren@laptop:~$  ");
 }
 
 TEST_CASE("each line of the help fits in one row of the panel") {
@@ -259,7 +260,7 @@ TEST_CASE("each line of the help fits in one row of the panel") {
             lines = 15;
         }
         CHECK(test.rows().size() == 1 + lines + 1);
-        CHECK(test.rows().front().starts_with("kite@laptop:~$ help"));
+        CHECK(test.rows().front().starts_with("wren@laptop:~$ help"));
         CHECK(test.problems.empty());
     }
 }
@@ -275,7 +276,7 @@ TEST_CASE("each style of a part is a class of the style sheet") {
     REQUIRE(test.find_all(".normal").size() == 1);
     REQUIRE(test.find_all(".warning").size() == 1);
     REQUIRE(test.find_all(".caret").size() == 1);
-    CHECK(test.text_of(test.find_all(".prompt")[0]) == "kite@laptop:~$ ");
+    CHECK(test.text_of(test.find_all(".prompt")[0]) == "wren@laptop:~$ ");
     CHECK(test.text_of(test.find_all(".command")[0]) == "ls");
     CHECK(test.text_of(test.find_all(".normal")[0]).contains("loot/"));
     CHECK(test.text_of(test.find_all(".warning")[0]).starts_with("dance:"));
@@ -301,7 +302,7 @@ TEST_CASE("the UI gets only the rows that the panel can show, and the newest one
     test.screen->type("last");
     REQUIRE(test.update());
     CHECK(test.rows().size() == 17);
-    CHECK(test.last_row() == "kite@laptop:~$ last ");
+    CHECK(test.last_row() == "wren@laptop:~$ last ");
     const rkui_rect panel = test.box_of(test.find_all("#panel")[0]);
     CHECK(bottom_of(test.box_of(test.find_all(".row").back())) <= bottom_of(panel));
 }
@@ -313,7 +314,7 @@ TEST_CASE("a long line continues in the next row, inside the panel") {
     REQUIRE(test.update());
     const std::vector<std::string> rows = test.rows();
     REQUIRE(rows.size() == 2);
-    CHECK(rows[0] == "kite@laptop:~$ " + std::string(51, 'w'));
+    CHECK(rows[0] == "wren@laptop:~$ " + std::string(51, 'w'));
     CHECK(rows[1] == std::string(49, 'w') + " ");
     const rkui_rect area = test.box_of(test.find_all("#rows")[0]);
     CHECK(right_of(test.box_of(test.find_all(".command")[0])) <= right_of(area));
@@ -348,11 +349,11 @@ TEST_CASE("scroll shows older rows with no caret, and a typed key goes back") {
     test.screen->scroll(4);
     REQUIRE(test.update());
     CHECK(test.rows().size() == 17);
-    CHECK(test.last_row() == "kite@laptop:~$ ls");
+    CHECK(test.last_row() == "wren@laptop:~$ ls");
     CHECK(test.find_all(".caret").empty());
     test.screen->type("x");
     REQUIRE(test.update());
-    CHECK(test.last_row() == "kite@laptop:~$ x ");
+    CHECK(test.last_row() == "wren@laptop:~$ x ");
     CHECK(test.find_all(".caret").size() == 1);
 }
 
@@ -365,7 +366,7 @@ TEST_CASE("the player corrects the middle of the line, and the caret is on a cha
     }
     test.screen->type("o");
     REQUIRE(test.update());
-    CHECK(test.last_row() == "kite@laptop:~$ cat notes.txt");
+    CHECK(test.last_row() == "wren@laptop:~$ cat notes.txt");
     REQUIRE(test.find_all(".caret").size() == 1);
     CHECK(test.text_of(test.find_all(".caret")[0]) == "t");
     // The text does not move below the caret.
@@ -404,10 +405,10 @@ TEST_CASE("Up and Down show the old commands") {
     test.screen->older();
     test.screen->older();
     REQUIRE(test.update());
-    CHECK(test.last_row() == "kite@laptop:~/music$ ls ");
+    CHECK(test.last_row() == "wren@laptop:~/music$ ls ");
     test.screen->newer();
     REQUIRE(test.update());
-    CHECK(test.last_row() == "kite@laptop:~/music$ cd music ");
+    CHECK(test.last_row() == "wren@laptop:~/music$ cd music ");
 }
 
 TEST_CASE("Tab completes a name, and a second Tab lists the names above the prompt") {
@@ -419,13 +420,13 @@ TEST_CASE("Tab completes a name, and a second Tab lists the names above the prom
     test.screen->complete();
     REQUIRE(test.update());
     REQUIRE(test.rows().size() == 1);
-    CHECK(test.rows()[0] == "kite@laptop:~$ cat music/ ");
+    CHECK(test.rows()[0] == "wren@laptop:~$ cat music/ ");
     test.screen->complete();
     test.screen->complete();
     REQUIRE(test.update());
     REQUIRE(test.rows().size() == 2);
     CHECK(test.rows()[0] == "night-bus.mp3   old-demo.mp3   rain-on-tin.mp3   songs.txt");
-    CHECK(test.rows()[1] == "kite@laptop:~$ cat music/ ");
+    CHECK(test.rows()[1] == "wren@laptop:~$ cat music/ ");
     REQUIRE(test.find_all(".dim").size() == 1);
     test.screen->type("s");
     test.screen->complete();
@@ -443,13 +444,13 @@ TEST_CASE("Tab completes the word at the caret, and not the last one") {
     }
     test.screen->complete();
     REQUIRE(test.update());
-    CHECK(test.last_row() == "kite@laptop:~$ cat notes.txt | grep door");
+    CHECK(test.last_row() == "wren@laptop:~$ cat notes.txt | grep door");
 }
 
 TEST_CASE("Tab works while a slow command runs, and its list is above the progress") {
     const TestScreen test;
     REQUIRE(test.screen != nullptr);
-    test.run("scan 192.0.2.10");
+    test.run("scan 203.0.113.41");
     test.screen->type("l");
     test.screen->complete();
     test.screen->complete();
@@ -468,7 +469,7 @@ TEST_CASE("the view does not move while the player reads old rows and a scan end
     for (int count = 0; count < 3; ++count) {
         test.run("cat notes.txt");
     }
-    test.run("scan 192.0.2.10");
+    test.run("scan 203.0.113.41");
     test.screen->scroll_pages(1);
     REQUIRE(test.update());
     const std::vector<std::string> before = test.rows();
@@ -487,12 +488,12 @@ TEST_CASE("page down goes back to the prompt after a scan that ended while the p
     for (int count = 0; count < 3; ++count) {
         test.run("cat notes.txt");
     }
-    test.run("scan 192.0.2.10");
+    test.run("scan 203.0.113.41");
     test.screen->scroll_pages(1);
     test.pass(8s);
     test.screen->scroll_pages(-9);
     REQUIRE(test.update());
-    CHECK(test.last_row() == "kite@laptop:~$  ");
+    CHECK(test.last_row() == "wren@laptop:~$  ");
     CHECK(test.rows()[15].starts_with("2210"));
 }
 
@@ -502,7 +503,7 @@ TEST_CASE("Ctrl+C is a key too: the view goes back to the newest row") {
     for (int count = 0; count < 3; ++count) {
         test.run("cat notes.txt");
     }
-    test.run("scan 192.0.2.10");
+    test.run("scan 203.0.113.41");
     test.screen->scroll(5);
     test.screen->stop();
     REQUIRE(test.update());
@@ -515,7 +516,7 @@ TEST_CASE("Enter during a slow command also moves the view back to the newest ro
     for (int count = 0; count < 3; ++count) {
         test.run("cat notes.txt");
     }
-    test.run("scan 192.0.2.10");
+    test.run("scan 203.0.113.41");
     REQUIRE(test.update());
     const std::vector<std::string> newest = test.rows();
     test.screen->scroll(5);

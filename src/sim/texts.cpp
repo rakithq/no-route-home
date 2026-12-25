@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <format>
 #include <initializer_list>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -41,6 +42,10 @@ Texts::Texts(std::string_view file, Report report) : report_(std::move(report)) 
 }
 
 std::string Texts::get(Key key, std::initializer_list<Value> values) const {
+    return get(key, std::span(values.begin(), values.size()));
+}
+
+std::string Texts::get(Key key, std::span<const Value> values) const {
     const auto found = texts_.find(key.name());
     if (found == texts_.end()) {
         report_(std::format("the text file has no text for {}", key.name()));
@@ -60,7 +65,7 @@ std::string Texts::get(Key key, std::initializer_list<Value> values) const {
             break;
         }
         const std::string_view place = rest.substr(1, close - 1);
-        const auto* const value = std::ranges::find(values, place, &Value::place);
+        const auto value = std::ranges::find(values, place, &Value::place);
         text += value == values.end() ? rest.substr(0, close + 1) : value->text;
         rest.remove_prefix(close + 1);
     }

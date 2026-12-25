@@ -35,5 +35,17 @@
       <div id="trace-bar"><div id="trace-done" style="{{trace_done}}"></div></div>
     </div>
   </div>
+  <div id="job">
+    <div id="job-title">{{job_title}}</div>
+    <div id="job-text">{{job_text}}</div>
+    <div class="goal" data-for="goal in goals" data-class-done="goal.done"><div class="box"><div class="check" data-if="goal.done"></div></div><div class="goal-text">{{goal.text}}</div></div>
+  </div>
+  <div id="cover" data-if="ended">
+    <div id="end">
+      <div id="end-title">{{end_title}}</div>
+      <div class="end-row" data-for="row in end_rows">{{row.text}}</div>
+      <div id="end-key" data-class-ready="can_restart">{{restart}}</div>
+    </div>
+  </div>
 </body>
 </html>
